@@ -16,7 +16,7 @@
             <h1 class="h1 text-center mt-4"><br><strong>BantaySinta</strong></h1>
             <h3 class="h3 text-center">A Real-time Facial Recognition Security System for PUP Sto. Tomas</h3>
 
-            <div class="col-4 bg-pup shadow rounded rounded-2 p-4 mt-2">
+            <div class="col-lg-3 col-md-8 col-12 bg-pup shadow rounded rounded-4 p-4 mt-2">
 
                 <h4 class="text-white text-center">LOGIN</h4>
 

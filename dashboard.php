@@ -21,28 +21,28 @@
 
     <div class="container-fluid">
         <div class="row min-vh-100">
-            <div class="col-8 rounded shadow">
+            <div class="col-lg-8 col-md-6 col-12 rounded shadow">
 
                 <!-- Dashboard Template -->
-                <!-- <div class="col-12 bg-grey p-4 rounded rounded-3 mt-3 shadow border border-black">
+                <div class="col-12 bg-grey p-4 rounded rounded-3 mt-3 shadow border border-black">
                     <h4><strong>Camera 1:</strong> Active</h4>
                     <h4><strong>Camera 2:</strong> Active</h4>
-                </div> -->
+                </div>
 
             </div>
-            <div class="col-4 bg-grey p-2 ps-3">
+            <div class="col-lg-4 col-md-6 col-12 bg-grey p-2 ps-3">
                 <h2 class="text-dark"><strong>History</strong></h2>
                 <hr>
 
                 <!-- History Log Template -->
-                <!-- <div class="col-12 bg-white rounded p-2 shadow mb-4 d-flex">
+                <div class="col-12 bg-white rounded p-2 shadow mb-4 d-flex">
                     <img src=" imagesource " alt="profile" class="rounded-circle me-2 mt-1"
                         style="width: 50px; height: 50px;">
                     <div class="flex-column">
                         <h5 class="ps-2"> name </h5>
                         <h6 class="ps-2"> status </h6>
                     </div>
-                </div> -->
+                </div>
 
 
             </div>
