@@ -4,36 +4,59 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Dashboard</title>
+    <title>BantaySinta</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.9/dist/css/bootstrap.min.css" rel="stylesheet"
         integrity="sha384-yEPZ7jP9S0QKiUQ0m3jjsO4ProIW7wvR9gXkI7JOGa2XVsw53Yke2bsdkBbjmmiX" crossorigin="anonymous">
+    <link rel="stylesheet" href="style.css">
 </head>
 
 <body>
-    <!-- navbar -->
-    <nav class="navbar bg-body-secondary p-3">
-        <div class="container-fluid">
-            <button class="btn btn-success shadow" type="submit">Notify Admin</button>
-            <span id="timestamp"></span>
+    <div class="container-fluid">
+        <div class="row mx-auto justify-content-center align-items-center">
+            <h1 class="h1 text-center mt-4"><br><strong>BantaySinta</strong></h1>
+            <h3 class="h3 text-center">A Real-time Facial Recognition Security System for PUP Sto. Tomas</h3>
+
+            <div class="col-4 bg-pup shadow rounded rounded-2 p-4 mt-2">
+
+                <h4 class="text-white text-center">LOGIN</h4>
+
+                <form method="POST" action="/" class="text-white text-center">
+                    <div class="mb-3">
+                        <label>Name:</label><br>
+                        <input type="text" name="username" required><br>
+                    </div>
+                    <div class="mb-3">
+                        <label>ID Number:</label><br>
+                        <input type="text" name="email" required><br>
+                    </div>
+                    <div class="mb-3">
+                        <label>Password:</label><br>
+                        <input type="password" name="password" required id="loginpass"><br><br>
+                        <input type="checkbox" onclick="shopass()">Show Password
+                        <button type="submit" class="btn btn-warning">LOG-IN</button>
+                    </div>
+                    <a href="#" class=" h5 text-white">Register Here</a>
+                </form>
+
+            </div>
 
         </div>
-    </nav>
-
-    <div class="container-fluid">
-        
 
     </div>
+
+
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.9/dist/js/bootstrap.bundle.min.js"
         integrity="sha384-WyOxWvTyr1QaMPfiPJSv76iReVthorl5uWlFtZPyK0IEB0hGzo9y5Bp9mYanr8Bu"
         crossorigin="anonymous"></script>
     <script>
-        var timestamp = document.getElementById('timestamp');
-
-        function clock() {
-            timestamp.textContent = new Date().toString();
+        function shopass() {
+            var x = document.getElementById("loginpass");
+            if (x.type === "password") {
+                x.type = "text";
+            } else {
+                x.type = "password";
+            }
         }
-        
-        setInterval(clock, 1000);
     </script>
 </body>
 

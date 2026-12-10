@@ -7,8 +7,8 @@
     <title>Dashboard</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.9/dist/css/bootstrap.min.css" rel="stylesheet"
         integrity="sha384-yEPZ7jP9S0QKiUQ0m3jjsO4ProIW7wvR9gXkI7JOGa2XVsw53Yke2bsdkBbjmmiX" crossorigin="anonymous">
-    <link rel="stylesheet" href="style.css"
-        </head>
+    <link rel="stylesheet" href="style.css">
+</head>
 
 <body>
     <!-- navbar -->
@@ -51,7 +51,7 @@
         <a href="#" class="btn btn-warning position-fixed bottom-0 start-0 m-4 rounded rounded-4 shadow d-flex align-items-center justify-content-center" style="width: 90px; height: 60px; z-index: 1050;">
             <div class="p">Notify Admin</div>
         </a>
-        <a href="servercam.php" class="btn btn-warning position-fixed bottom-0 end-0 m-4 rounded rounded-4 shadow d-flex align-items-center justify-content-center" style="width: 150px; height: 60px; z-index: 1050;">
+        <a href="servercam.php" class="btn btn-warning position-fixed bottom-0 end-0 m-4 rounded rounded-5 shadow d-flex align-items-center justify-content-center" style="width: 150px; height: 60px; z-index: 1050;">
             <div class="h5">Monitor View</div>
         </a>
     </div>
