@@ -1,0 +1,6 @@
+venv/
+.env
+__pycache__/
+snapshots/
+known_faces/
+scan_log.jsonl

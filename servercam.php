@@ -1,3 +1,7 @@
+<?php
+$api = 'http://localhost:5000';
+?>
+
 <!doctype html>
 <html lang="en">
 
@@ -22,13 +26,13 @@
     <div class="container-fluid">
 
         <div class="col-11 mx-auto rounded p-4 mt-2 justify-content-center d-flex">
-            <img src="..." class="img-fluid mx-auto d-block mt-2 p-1 bg-grey rounded rounded-3 shadow" alt="Main Camera"
-                style="width: 800px; height: 500px;">
+            <img id="feed" class="img-fluid d-block mx-auto mt-2 p-1 bg-grey rounded-3 shadow"
+                alt="Main Camera" style="width:800px;max-width:100%;height:auto;">
             <div class="flex-column">
-                <img src="..." class="img-fluid mx-auto d-block mt-2 p-1 bg-grey rounded rounded-3 shadow" alt="Camera 2"
-                    style="width: 350px; height: 200px;">
-                <img src="..." class="img-fluid mx-auto d-block mt-2 p-1 bg-grey rounded rounded-3 shadow" alt="Camera 3"
-                    style="width: 350px; height: 200px;">
+                <div class="bg-secondary text-white d-flex align-items-center justify-content-center rounded-3 shadow mt-2"
+                    style="width:350px;height:200px;">Camera 2 (not connected)</div>
+                <div class="bg-secondary text-white d-flex align-items-center justify-content-center rounded-3 shadow mt-2"
+                    style="width:350px;height:200px;">Camera 2 (not connected)</div>
 
                 <a href="clientcam.php" class="btn btn-warning rounded rounded-4 shadow d-flex align-items-center justify-content-center mx-auto mt-3" style="width: 200px; height: 60px;">
                     <div class="h5">Switch to Client Mode</div>
@@ -56,6 +60,15 @@
         }
 
         setInterval(clock, 1000);
+
+        const API = '<?= $api ?>';
+        const feed = document.getElementById('feed');
+
+        function connect() {
+            feed.src = API + '/video_feed?t=' + Date.now();
+        }
+        feed.onerror = () => setTimeout(connect, 3000);
+        connect();
     </script>
 </body>
 
