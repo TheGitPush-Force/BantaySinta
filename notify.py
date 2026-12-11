@@ -3,27 +3,7 @@ import cv2
 from dotenv import load_dotenv
 load_dotenv()
 
-TG_TOKEN = os.getenv("TELEGRAM_TOKEN", "")
-TG_CHAT_IDS = [c.strip() for c in os.getenv("TELEGRAM_CHAT_IDS", "").split(",") if c.strip()]
 NTFY_TOPIC = os.getenv("NTFY_TOPIC", "")
-CHANNELS = [c.strip() for c in os.getenv("NOTIFY_CHANNELS", "telegram").split(",") if c.strip()]
-
-
-def _telegram(photo_path, caption):
-    if not TG_TOKEN or not TG_CHAT_IDS:
-        print("telegram not configured")
-        return
-    for chat_id in TG_CHAT_IDS:
-        try:
-            with open(photo_path, "rb") as f:
-                r = requests.post(
-                    f"https://api.telegram.org/bot{TG_TOKEN}/sendPhoto",
-                    data={"chat_id": chat_id, "caption": caption},
-                    files={"photo": f}, timeout=15)
-            if not r.ok:
-                print("telegram error:", r.text)
-        except Exception as e:
-            print("telegram error:", e)
 
 
 def _shrink(path, max_w=480):
@@ -39,7 +19,7 @@ def _shrink(path, max_w=480):
     return out
 
 
-def _ntfy(photo_path, message):
+def _send(photo_path, message):
     if not NTFY_TOPIC:
         print("ntfy not configured")
         return
@@ -72,19 +52,6 @@ def _ntfy(photo_path, message):
         print("ntfy error:", e)
 
 
-SENDERS = {"telegram": _telegram, "ntfy": _ntfy}
-
-
-def _run(photo_path, message):
-    for ch in CHANNELS:
-        fn = SENDERS.get(ch)
-        if fn:
-            print("sending via", ch)
-            fn(photo_path, message)
-        else:
-            print("unknown channel:", ch)
-
-
 def send_alert(photo_path, caption):
     """runs in a background thread so it never slows down recognition"""
-    threading.Thread(target=_run, args=(photo_path, caption), daemon=True).start()
+    threading.Thread(target=_send, args=(photo_path, caption), daemon=True).start()

@@ -48,9 +48,8 @@
             </div>
         </div>
 
-        <a href="#" class="btn btn-warning position-fixed bottom-0 start-0 m-4 rounded rounded-4 shadow d-flex align-items-center justify-content-center" style="width: 90px; height: 60px; z-index: 1050;">
-            <div class="p">Notify Admin</div>
-        </a>
+        <?php include 'notify.php'; ?>
+
         <a href="servercam.php" class="btn btn-warning position-fixed bottom-0 end-0 m-4 rounded rounded-5 shadow d-flex align-items-center justify-content-center" style="width: 150px; height: 60px; z-index: 1050;">
             <div class="h5">Monitor View</div>
         </a>

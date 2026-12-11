@@ -1,0 +1,11 @@
+face_recognition_models
+Click
+numpy
+Pillow
+opencv-python
+flask
+flask-cors
+requests
+python-dotenv
+psycopg2-binary
+setuptools<81

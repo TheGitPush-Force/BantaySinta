@@ -1,10 +1,15 @@
-import time, threading, multiprocessing as mp
+import os, time, threading, multiprocessing as mp
 import cv2
 from flask import Flask, Response, jsonify
 from flask_cors import CORS
 from recognize import worker          # your recognition process
+import notify
+
+BASE = os.path.dirname(os.path.abspath(__file__))
+SNAP_DIR = os.path.join(BASE, "snapshots")
 
 state = {"jpg": None, "online": False}
+last_manual = {"t": 0}
 
 
 def camera_loop(frame_q, result_q):
@@ -67,6 +72,22 @@ def video_feed():
 @app.get("/api/status")
 def status():
     return jsonify(online=state["online"])
+
+
+@app.post("/api/notify")
+def notify_guard():
+    if time.time() - last_manual["t"] < 5:          # stops double-click spam
+        return jsonify(ok=False, error="wait a few seconds"), 429
+    jpg = state["jpg"]
+    if jpg is None:
+        return jsonify(ok=False, error="no camera frame"), 503
+    last_manual["t"] = time.time()
+    os.makedirs(SNAP_DIR, exist_ok=True)
+    path = os.path.join(SNAP_DIR, f"manual_{int(time.time())}.jpg")
+    with open(path, "wb") as f:
+        f.write(jpg)
+    notify.send_alert(path, f"Guard alert (manual)\n{time.strftime('%b %d, %Y %I:%M:%S %p')}")
+    return jsonify(ok=True)
 
 
 if __name__ == "__main__":
