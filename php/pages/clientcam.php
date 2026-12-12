@@ -14,7 +14,7 @@
 
 <body>
     <!-- navbar -->
-    <nav class="navbar bg-pup p-3 shadow">
+    <nav class="navbar bg-pup p-4 shadow">
         <div class="container-fluid">
             <h4 class="text-white"><strong>BantaySinta</strong></h4>
             <span id="timestamp" class="text-white"></span>
