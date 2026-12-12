@@ -9,23 +9,44 @@ import face_logger
 BASE = os.path.dirname(os.path.abspath(__file__))
 SNAP_DIR = os.path.join(BASE, "snapshots")
 
-state = {"jpg": None, "raw": None, "online": False}   # raw = newest clean frame (no boxes drawn)
+state = {"jpg": None, "raw": None, "online": False, "events": []}   # raw = newest clean frame
+last_seen = {}
+COOLDOWN = 30                         # seconds a face must be gone before it's logged again
 last_manual = {"t": 0}
 encode_lock = threading.Lock()        # dlib: encode one photo at a time
 
 
-def camera_loop(frame_q, result_q):
+def record(results):
+    """add newly recognized faces to the event list for the dashboard"""
+    now = time.time()
+    for _, name, _ in results:
+        if name == "Unknown":
+            continue
+        if now - last_seen.get(name, 0) > COOLDOWN:
+            state["events"] = (state["events"] + [{"id": f"{name}-{now}", "key": name}])[-20:]
+        last_seen[name] = now
+
+
+def open_camera():
     cap = cv2.VideoCapture(0)
     cap.set(cv2.CAP_PROP_FRAME_WIDTH, 640)
     cap.set(cv2.CAP_PROP_FRAME_HEIGHT, 480)
     cap.set(cv2.CAP_PROP_BUFFERSIZE, 1)
+    return cap
+
+
+def camera_loop(frame_q, result_q):
+    cap = open_camera()
     results = []
     while True:
         ok, frame = cap.read()
         if not ok:
             state["online"] = False
             state["raw"] = None
+            results = []
+            cap.release()
             time.sleep(1)
+            cap = open_camera()                # so it recovers after replugging
             continue
         state["online"] = True
         state["raw"] = frame.copy()            # clean copy for registration photos
@@ -39,6 +60,8 @@ def camera_loop(frame_q, result_q):
             results = result_q.get_nowait()
         except Exception:
             pass
+        else:
+            record(results)
 
         for (top, right, bottom, left), name, dist in results:
             matched = name != "Unknown"
@@ -75,7 +98,7 @@ def video_feed():
 
 @app.get("/api/status")
 def status():
-    return jsonify(online=state["online"])
+    return jsonify(online=state["online"], events=state["events"])
 
 
 @app.post("/api/notify")
@@ -104,7 +127,7 @@ def snapshot():
 
 @app.post("/api/encode")
 def encode():
-    """photo in -> face embedding (128 floats) out (called by register_student.php)"""
+    """photo in -> face embedding (128 floats) out (called by register.php)"""
     file = request.files.get("photo")
     if file is None:
         return jsonify(ok=False, error="no photo was sent"), 400
@@ -121,4 +144,4 @@ if __name__ == "__main__":
     frame_q, result_q = mp.Queue(maxsize=1), mp.Queue(maxsize=1)
     mp.Process(target=worker, args=(frame_q, result_q), daemon=True).start()
     threading.Thread(target=camera_loop, args=(frame_q, result_q), daemon=True).start()
-    app.run(host="0.0.0.0", port=5000, threaded=True, use_reloader=False)
+    app.run(host="127.0.0.1", port=5000, threaded=True, use_reloader=False)

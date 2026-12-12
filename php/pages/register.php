@@ -1,10 +1,8 @@
-<!--BantaySinta Register Student Page-->
-
 <?php
 require_once __DIR__ . '/../includes/db.php';
 
 $api = 'http://localhost:5000';      // Python server: camera + face encoding only
-const STORE_PICTURE = false;          // false = keep only the embedding, no photo file
+const STORE_PICTURE = true;          // false = keep only the embedding, no photo file
 const PHOTO_DIR = __DIR__ . '/../../storage/face_photos/';   // face_tbl.photo stores just the file name
 const ANGLES = ['front', 'left', 'right'];
 
@@ -127,7 +125,7 @@ function handle_register(string $api): void
         );
         foreach ($faces as $angle => [$emb, $jpeg]) {
             $fileName = null;
-            if (STORE_PICTURE) {
+            if (STORE_PICTURE && $angle === 'front') {
                 $fileName = $studentId . '_' . $angle . '.jpg';      // e.g. 12_front.jpg
                 if (file_put_contents(PHOTO_DIR . $fileName, $jpeg) === false) {
                     throw new RuntimeException("could not save $fileName");

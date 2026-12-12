@@ -5,12 +5,29 @@ import cv2, numpy as np
 APP_DIR = os.path.dirname(os.path.abspath(__file__))
 PROJECT_ROOT = os.path.abspath(os.path.join(APP_DIR, "../.."))
 MODEL = os.path.join(PROJECT_ROOT, "python", "models", "face_detection_yunet_2026may.onnx")
-KNOWN_DIR = os.path.join(PROJECT_ROOT, "python", "data", "known_faces")
+
+DB = dict(host="localhost", port=5432, dbname="BantaySintaDB",
+          user="postgres", password="sam", connect_timeout=3)
 
 THRESHOLD = 0.50
 SW, SH = 384, 288            # YuNet detection size (multiples of 32)
 ENCODE_EVERY = 1.0           # seconds between encodings (try 2.0 if still slow)
 DETECT_CONF = 0.5            # lower = detects more, higher = stricter
+RELOAD_EVERY = 30            # seconds, picks up new registrations
+
+
+def load_faces():
+    """student numbers + embeddings from the database"""
+    import psycopg2
+    conn = psycopg2.connect(**DB)
+    try:
+        cur = conn.cursor()
+        cur.execute("""SELECT s.student_no, f.embedding
+                       FROM face_tbl f JOIN student_tbl s ON s.student_id = f.student_id""")
+        rows = cur.fetchall()
+    finally:
+        conn.close()
+    return [r[0] for r in rows], [np.array(r[1], dtype=float) for r in rows]
 
 
 def push(q, item):
@@ -39,22 +56,8 @@ def run(frame_q, result_q):
 
     print("worker started")
     print("model file:", MODEL, "| exists:", os.path.exists(MODEL))
-    print("known faces folder:", KNOWN_DIR, "| exists:", os.path.isdir(KNOWN_DIR))
-    os.makedirs(KNOWN_DIR, exist_ok=True)
 
-    # ---- load reference faces ----
-    names, encodings = [], []
-    for f in os.listdir(KNOWN_DIR):
-        if not f.lower().endswith((".jpg", ".jpeg", ".png")):
-            continue
-        img = face_recognition.load_image_file(os.path.join(KNOWN_DIR, f))
-        found = face_recognition.face_encodings(img, num_jitters=10)
-        if not found:
-            print("no face found in", f)
-            continue
-        names.append(os.path.splitext(f)[0].split("_")[0])
-        encodings.append(found[0])
-    print("loaded", len(encodings), "faces", flush=True)
+    names, encodings, last_load = [], [], 0
 
     detector = cv2.FaceDetectorYN.create(MODEL, "", (SW, SH), DETECT_CONF, 0.3, 5000)
 
@@ -101,6 +104,15 @@ def run(frame_q, result_q):
         frame = frame_q.get()
         if frame is None:
             break
+
+        if time.time() - last_load > RELOAD_EVERY:
+            last_load = time.time()
+            try:
+                names, encodings = load_faces()
+                print("loaded", len(encodings), "faces", flush=True)
+            except Exception as e:
+                print("could not load faces:", e, flush=True)
+
         t0 = time.time()
         locs = detect(frame)
         do_encode = bool(locs) and (time.time() - last_encode > ENCODE_EVERY
