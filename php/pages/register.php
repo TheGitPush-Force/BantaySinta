@@ -4,7 +4,7 @@
 require_once __DIR__ . '/../includes/db.php';
 
 $api = 'http://localhost:5000';      // Python server: camera + face encoding only
-const STORE_PICTURE = true;          // false = keep only the embedding, no photo file
+const STORE_PICTURE = false;          // false = keep only the embedding, no photo file
 const PHOTO_DIR = __DIR__ . '/../../storage/face_photos/';   // face_tbl.photo stores just the file name
 const ANGLES = ['front', 'left', 'right'];
 
