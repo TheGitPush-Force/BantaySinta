@@ -1,0 +1,15 @@
+The following are the modules/packages that are required to run the BantaySinta application:
+
+face_recognition_models
+Click
+numpy
+Pillow
+opencv-python
+flask
+flask-cors
+requests
+python-dotenv
+psycopg2-binary
+setuptools<81
+
+Please ensure that you have these installed in your Python environment.
