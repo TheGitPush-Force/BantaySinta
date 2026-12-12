@@ -1,15 +1,17 @@
 import os, time, threading, multiprocessing as mp
 import cv2
-from flask import Flask, Response, jsonify
+from flask import Flask, Response, jsonify, request
 from flask_cors import CORS
 from recognize import worker          # your recognition process
 import notify
+import face_logger
 
 BASE = os.path.dirname(os.path.abspath(__file__))
 SNAP_DIR = os.path.join(BASE, "snapshots")
 
-state = {"jpg": None, "online": False}
+state = {"jpg": None, "raw": None, "online": False}   # raw = newest clean frame (no boxes drawn)
 last_manual = {"t": 0}
+encode_lock = threading.Lock()        # dlib: encode one photo at a time
 
 
 def camera_loop(frame_q, result_q):
@@ -22,9 +24,11 @@ def camera_loop(frame_q, result_q):
         ok, frame = cap.read()
         if not ok:
             state["online"] = False
+            state["raw"] = None
             time.sleep(1)
             continue
         state["online"] = True
+        state["raw"] = frame.copy()            # clean copy for registration photos
 
         try:                                   # give the worker a frame if it's free
             if frame_q.empty():
@@ -78,16 +82,38 @@ def status():
 def notify_guard():
     if time.time() - last_manual["t"] < 5:          # stops double-click spam
         return jsonify(ok=False, error="wait a few seconds"), 429
-    jpg = state["jpg"]
-    if jpg is None:
-        return jsonify(ok=False, error="no camera frame"), 503
     last_manual["t"] = time.time()
-    os.makedirs(SNAP_DIR, exist_ok=True)
-    path = os.path.join(SNAP_DIR, f"manual_{int(time.time())}.jpg")
-    with open(path, "wb") as f:
-        f.write(jpg)
-    notify.send_alert(path, f"Guard alert (manual)\n{time.strftime('%b %d, %Y %I:%M:%S %p')}")
+    notify.send_alert(None, f"Guard alert (manual)\n{time.strftime('%b %d, %Y %I:%M:%S %p')}")
     return jsonify(ok=True)
+
+
+# ---------------------------------------------------------
+# student registration (PHP saves to the database; Python only does the face part)
+# ---------------------------------------------------------
+
+@app.get("/api/snapshot")
+def snapshot():
+    """one clean JPEG from the live camera (no boxes drawn on it)"""
+    frame = state["raw"]
+    if frame is None:
+        return jsonify(ok=False, error="camera offline"), 503
+    ok, jpg = cv2.imencode(".jpg", frame, [cv2.IMWRITE_JPEG_QUALITY, 92])
+    return Response(jpg.tobytes(), mimetype="image/jpeg",
+                    headers={"Cache-Control": "no-store"})
+
+
+@app.post("/api/encode")
+def encode():
+    """photo in -> face embedding (128 floats) out (called by register_student.php)"""
+    file = request.files.get("photo")
+    if file is None:
+        return jsonify(ok=False, error="no photo was sent"), 400
+    with encode_lock:
+        try:
+            embedding = face_logger.encode_face(file.read())
+        except ValueError as e:
+            return jsonify(ok=False, error=str(e)), 422
+    return jsonify(ok=True, embedding=embedding)
 
 
 if __name__ == "__main__":

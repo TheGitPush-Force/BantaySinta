@@ -10,12 +10,8 @@ def _clean(name):
     return re.sub(r"[^A-Za-z0-9]+", "-", name.strip()).strip("-")
 
 
-def save_face(image, name, check_face=True):
-    """
-    image: file path (str), raw bytes, or a BGR numpy frame
-    name:  person's name, e.g. "Juan Dela Cruz"
-    returns the saved file path, or raises ValueError
-    """
+def _to_bgr(image):
+    """file path (str), raw bytes, or a BGR frame -> BGR frame, shrunk to MAX_WIDTH"""
     if isinstance(image, str):
         img = cv2.imread(image)
     elif isinstance(image, (bytes, bytearray)):
@@ -25,13 +21,44 @@ def save_face(image, name, check_face=True):
     if img is None:
         raise ValueError("could not read the image")
 
-    base = _clean(name)
-    if not base:
-        raise ValueError("name is empty")
-
     h, w = img.shape[:2]
     if w > MAX_WIDTH:
         img = cv2.resize(img, (MAX_WIDTH, int(h * MAX_WIDTH / w)))
+    return img
+
+
+def encode_face(image):
+    """
+    image: file path (str), raw bytes, or a BGR numpy frame
+    returns the face embedding as a list of 128 floats
+            (PHP stores this in face_tbl.embedding)
+    raises ValueError if the photo has no face or more than one face
+    """
+    import face_recognition              # loaded here so importing this file stays fast
+
+    img = _to_bgr(image)
+    rgb = cv2.cvtColor(img, cv2.COLOR_BGR2RGB)
+
+    locs = face_recognition.face_locations(rgb)
+    if len(locs) != 1:
+        raise ValueError(f"need exactly 1 face in the photo, found {len(locs)}")
+
+    # num_jitters=10 matches how recognize.py encodes the reference faces
+    enc = face_recognition.face_encodings(rgb, locs, num_jitters=10)[0]
+    return [float(x) for x in enc]
+
+
+def save_face(image, name, check_face=True):
+    """
+    image: file path (str), raw bytes, or a BGR numpy frame
+    name:  person's name, e.g. "Juan Dela Cruz"
+    returns the saved file path, or raises ValueError
+    """
+    img = _to_bgr(image)
+
+    base = _clean(name)
+    if not base:
+        raise ValueError("name is empty")
 
     if check_face:                       # reject photos with no face or several faces
         import face_recognition
@@ -53,5 +80,5 @@ def save_face(image, name, check_face=True):
 if __name__ == "__main__":
     import sys
     if len(sys.argv) != 3:
-        sys.exit('usage: python save_face.py photo.jpg "Juan Dela Cruz"')
+        sys.exit('usage: python face_logger.py photo.jpg "Juan Dela Cruz"')
     print("saved:", save_face(sys.argv[1], sys.argv[2]))

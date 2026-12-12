@@ -19,15 +19,15 @@ def _shrink(path, max_w=480):
     return out
 
 
-def _send(photo_path, message):
+def _send(photo_path, message, title):
     if not NTFY_TOPIC:
         print("ntfy not configured")
         return
     url = f"https://ntfy.sh/{NTFY_TOPIC}"
     text = message.replace("\n", " | ")        # headers can't hold newlines
-    headers = {"Title": "ALERT! UNIDENTIFIED PERSON", "Priority": "5", "Tags": "warning"}
+    headers = {"Title": title, "Priority": "5", "Tags": "warning"}
 
-    small = _shrink(photo_path)
+    small = _shrink(photo_path) if photo_path else None   # no photo = skip this part
     if small:
         try:
             with open(small, "rb") as f:
@@ -44,14 +44,14 @@ def _send(photo_path, message):
             except OSError:
                 pass
 
-    # fallback: text only, so the guard still gets alerted
+    # text only (also the fallback if a photo upload fails)
     try:
         r = requests.post(url, data=text, headers=headers, timeout=15)
-        print("ntfy text fallback:", r.status_code)
+        print("ntfy text:", r.status_code)
     except Exception as e:
         print("ntfy error:", e)
 
 
-def send_alert(photo_path, caption):
-    """runs in a background thread so it never slows down recognition"""
-    threading.Thread(target=_send, args=(photo_path, caption), daemon=True).start()
+def send_alert(photo_path, caption, title="Guard alert"):
+    """photo_path can be None for a text-only alert. Runs in a background thread."""
+    threading.Thread(target=_send, args=(photo_path, caption, title), daemon=True).start()
