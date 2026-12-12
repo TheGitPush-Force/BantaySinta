@@ -542,7 +542,7 @@ try {
             showAlert('info', 'Checking the photos and saving. This takes a few seconds...');
             let r, text, d;
             try {
-                r = await fetch('register_student.php', {
+                r = await fetch('register.php', {
                     method: 'POST',
                     body: fd
                 });
