@@ -35,8 +35,8 @@
                     </h1>
 
                     <p class="mt-2 mb-0">
-                        Real-time facial recognition security system
-                        for PUP Sto. Tomas
+                        A Real-time Facial Recognition Security System
+                        for PUP Sto. Tomas Campus
                     </p>
                 </div>
             </section>
@@ -127,7 +127,6 @@
                                         type="submit"
                                         class="btn btn-warning rounded rounded-5 btn-lg fw-bold">
                                         LOG IN
-                                        <span class="ms-2">&rarr;</span>
                                     </button>
                                 </div>
 
@@ -144,7 +143,7 @@
                     </div>
 
                     <p class="text-center text-secondary small mt-4 mb-0">
-                        &copy; 2025 BantaySinta &middot; PUP Sto. Tomas
+                        &copy; 2026 BantaySinta &middot; PUP Sto. Tomas
                     </p>
 
                 </div>
