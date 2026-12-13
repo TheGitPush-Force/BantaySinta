@@ -15,6 +15,20 @@ if (isset($_GET['photo'])) {
     exit;
 }
 
+if (isset($_GET['history'])) {
+    header('Content-Type: application/json');
+    echo json_encode(db()->query(
+        "SELECT e.entry_id, e.student_no, e.full_name, e.authorization_status,
+                to_char(e.entry_datetime, 'HH12:MI:SS AM') AS time,
+                s.student_id, g.academic_status
+         FROM search_entries(p_limit => 20) e
+         LEFT JOIN student_tbl s ON s.student_no = e.student_no
+         LEFT JOIN LATERAL get_student(s.student_id) g ON true
+         ORDER BY e.entry_datetime DESC, e.entry_id DESC"
+    )->fetchAll(PDO::FETCH_ASSOC));
+    exit;
+}
+
 // student details
 header('Content-Type: application/json');
 $st = db()->prepare(

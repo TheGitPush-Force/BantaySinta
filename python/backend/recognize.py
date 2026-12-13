@@ -9,11 +9,13 @@ MODEL = os.path.join(PROJECT_ROOT, "python", "models", "face_detection_yunet_202
 DB = dict(host="localhost", port=5432, dbname="BantaySintaDB",
           user="postgres", password="sam", connect_timeout=3)
 
-THRESHOLD = 0.50
+THRESHOLD = 0.45
 SW, SH = 384, 288            # YuNet detection size (multiples of 32)
-ENCODE_EVERY = 1.0           # seconds between encodings (try 2.0 if still slow)
+ENCODE_EVERY = 1.0           # seconds between encodings (try 1.2 if still slow)
 DETECT_CONF = 0.5            # lower = detects more, higher = stricter
 RELOAD_EVERY = 30            # seconds, picks up new registrations
+TRACK_DISTANCE = 120         # pixels a face can move and still count as the same face
+TRACK_TIMEOUT = 1.5          # seconds before a missing face is forgotten
 
 
 def load_faces():
@@ -83,7 +85,7 @@ def run(frame_q, result_q):
         now = time.time()
         best = None
         for t in tracks:
-            if abs(t["c"][0] - c[0]) < 60 and abs(t["c"][1] - c[1]) < 60:
+            if abs(t["c"][0] - c[0]) < TRACK_DISTANCE and abs(t["c"][1] - c[1]) < TRACK_DISTANCE:
                 best = t
                 break
         if best is None:
@@ -139,7 +141,7 @@ def run(frame_q, result_q):
                                              + abs((r[0][0] + r[0][2]) / 2 - cy))
                 res.append((loc, near[1], near[2]))
 
-        tracks[:] = [t for t in tracks if time.time() - t["seen"] < 0.7]
+        tracks[:] = [t for t in tracks if time.time() - t["seen"] < TRACK_TIMEOUT]
         prev = res
         push(result_q, res)
         print(f"pass: {time.time() - t0:.2f}s faces={len(locs)} {'(encoded)' if do_encode else ''}", flush=True)

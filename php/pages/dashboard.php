@@ -59,40 +59,34 @@
         const API = 'http://localhost:5000';
         const camStatus = document.getElementById('camStatus');
         const historyBox = document.getElementById('history');
-        const seen = new Set();
+        let latest = null;
 
-        async function addCard(key) {
-            const r = await fetch('student.php?student_no=' + encodeURIComponent(key));
-            const s = await r.json();
-
+        function makeCard(e) {
             const card = document.createElement('div');
             card.className = 'col-12 bg-white rounded p-2 shadow mb-4 d-flex';
 
-            if (s) {
-                const img = document.createElement('img');
-                img.src = 'student.php?photo=' + s.student_id;
-                img.alt = 'profile';
-                img.className = 'rounded-circle me-2 mt-1';
-                img.style.cssText = 'width:50px;height:50px;object-fit:cover';
-                card.appendChild(img);
-            }
+            const img = document.createElement('img');
+            img.src = 'student.php?photo=' + e.student_id;
+            img.alt = 'profile';
+            img.className = 'rounded-circle me-2 mt-1';
+            img.style.cssText = 'width:50px;height:50px;object-fit:cover';
 
             const info = document.createElement('div');
-            const lines = s ? [s.student_firstname + ' ' + s.student_lastname, s.student_no, s.academic_status] : [key, 'Not found in database'];
-            lines.forEach((text, i) => {
+            [e.full_name, e.student_no, e.academic_status, e.authorization_status + ' - ' + e.time]
+            .forEach((text, i) => {
                 const el = document.createElement(i === 0 ? 'h5' : 'h6');
                 el.className = 'ps-2';
                 el.textContent = text;
                 info.appendChild(el);
             });
-            card.appendChild(info);
-            historyBox.prepend(card);
+
+            card.append(img, info);
+            return card;
         }
 
         async function poll() {
-            let d = null;
             try {
-                d = await (await fetch(API + '/api/status', {
+                const d = await (await fetch(API + '/api/status', {
                     signal: AbortSignal.timeout(3000)
                 })).json();
                 camStatus.textContent = d.online ? 'Active' : 'Offline';
@@ -100,15 +94,16 @@
                 camStatus.textContent = 'Server offline';
             }
             try {
-                for (const e of d?.events ?? []) {
-                    if (seen.has(e.id)) continue;
-                    await addCard(e.key);
-                    seen.add(e.id);
+                const rows = await (await fetch('student.php?history=1')).json();
+                const newest = rows[0]?.entry_id ?? 0;
+                if (newest !== latest) {
+                    historyBox.replaceChildren(...rows.map(makeCard));
+                    latest = newest;
                 }
             } catch (err) {
-                console.error('student lookup failed', err);
+                console.error('history failed', err);
             }
-            setTimeout(poll, 1000);
+            setTimeout(poll, 2000);
         }
         poll();
     </script>

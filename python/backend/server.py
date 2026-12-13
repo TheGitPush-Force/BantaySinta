@@ -2,7 +2,7 @@ import os, time, threading, multiprocessing as mp
 import cv2
 from flask import Flask, Response, jsonify, request
 from flask_cors import CORS
-from recognize import worker          # your recognition process
+from recognize import worker, DB          # your recognition process
 import notify
 import face_logger
 
@@ -16,14 +16,30 @@ last_manual = {"t": 0}
 encode_lock = threading.Lock()        # dlib: encode one photo at a time
 
 
+def log_entry(student_no, dist):
+    import psycopg2
+    try:
+        conn = psycopg2.connect(**DB)
+        try:
+            with conn, conn.cursor() as cur:
+                cur.execute("SELECT student_id FROM student_tbl WHERE student_no = %s", (student_no,))
+                row = cur.fetchone()
+                if row:
+                    cur.execute("CALL sp_log_entry(%s, p_confidence => %s::real, p_camera => %s)",
+                                (row[0], 1 - dist, "Camera 1"))
+        finally:
+            conn.close()
+    except Exception as e:
+        print("could not log entry:", e, flush=True)
+
+
 def record(results):
-    """add newly recognized faces to the event list for the dashboard"""
     now = time.time()
-    for _, name, _ in results:
+    for _, name, dist in results:
         if name == "Unknown":
             continue
         if now - last_seen.get(name, 0) > COOLDOWN:
-            state["events"] = (state["events"] + [{"id": f"{name}-{now}", "key": name}])[-20:]
+            threading.Thread(target=log_entry, args=(name, dist), daemon=True).start()
         last_seen[name] = now
 
 
