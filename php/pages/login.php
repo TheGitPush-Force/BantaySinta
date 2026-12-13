@@ -129,14 +129,6 @@
                                         LOG IN
                                     </button>
                                 </div>
-
-                                <p class="text-center text-secondary small mt-4 mb-0">
-                                    Don't have an account?
-                                    <a href="register.php" class="register-link fw-bold">
-                                        Register here
-                                    </a>
-                                </p>
-
                             </form>
 
                         </div>
