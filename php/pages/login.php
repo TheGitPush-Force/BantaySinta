@@ -125,7 +125,7 @@
                                 <div class="d-grid">
                                     <button
                                         type="submit"
-                                        class="btn btn-warning btn-lg fw-bold">
+                                        class="btn btn-warning rounded rounded-5 btn-lg fw-bold">
                                         LOG IN
                                         <span class="ms-2">&rarr;</span>
                                     </button>
@@ -133,7 +133,7 @@
 
                                 <p class="text-center text-secondary small mt-4 mb-0">
                                     Don't have an account?
-                                    <a href="#" class="register-link fw-bold">
+                                    <a href="register.php" class="register-link fw-bold">
                                         Register here
                                     </a>
                                 </p>

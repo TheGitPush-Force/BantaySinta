@@ -36,8 +36,6 @@ $api = 'http://localhost:5000';
                 <div class="bg-secondary text-white d-flex align-items-center justify-content-center rounded-3 shadow mt-2"
                     style="width:350px;height:200px;">Camera 2 (not connected)</div>
 
-                <a href="clientcam.php" class="btn btn-warning rounded rounded-4 shadow d-flex align-items-center justify-content-center mx-auto mt-3" style="width: 200px; height: 60px;">
-                    <div class="h5">Switch to Client Mode</div>
                 </a>
             </div>
 
@@ -45,9 +43,18 @@ $api = 'http://localhost:5000';
     </div>
 
     <?php include __DIR__ . '/../includes/notify.php'; ?>
-    <a href="dashboard.php" class="btn btn-warning position-fixed bottom-0 end-0 m-4 rounded rounded-5 shadow d-flex align-items-center justify-content-center" style="width: 150px; height: 60px; z-index: 1050;">
-        <div class="h5">Dashboard</div>
-    </a>
+
+    <div class="position-fixed bottom-0 end-0 m-4 rounded rounded-5 d-flex align-items-center">
+        <a href="clientcam.php" class="btn btn-warning m-4 rounded rounded-5 shadow d-flex align-items-center justify-content-center" style="width: 150px; height: 60px; z-index: 1050;">
+            <div class="h5">Client Mode</div>
+        </a>
+        <a href="dashboard.php" class="btn btn-warning m-4 rounded rounded-5 shadow d-flex align-items-center justify-content-center" style="width: 150px; height: 60px; z-index: 1050;">
+            <div class="h5">Dashboard</div>
+        </a>
+    </div>
+
+
+
     </a>
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.9/dist/js/bootstrap.bundle.min.js"
         integrity="sha384-WyOxWvTyr1QaMPfiPJSv76iReVthorl5uWlFtZPyK0IEB0hGzo9y5Bp9mYanr8Bu"

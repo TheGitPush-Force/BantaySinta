@@ -24,8 +24,8 @@
     <div class="container-fluid">
 
         <div class="col-11 mx-auto rounded p-4 justify-content-center">
-            <h3>Face Scanner</h3>
-            <img src="..." class="img-fluid mx-auto d-block p-1 bg-grey rounded rounded-3 mx-auto shadow" alt="Main Camera"
+            <h3><strong>Face Scanner</strong></h3><hr>
+            <img src="..." class="img-fluid mx-auto d-block p-1 bg-grey rounded rounded-3 shadow" alt="Main Camera"
                 style="width: 1100px; height: 450px;">
 
             <div class="d-flex justify-content-between mt-2">

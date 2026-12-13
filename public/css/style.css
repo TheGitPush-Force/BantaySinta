@@ -15,6 +15,7 @@ body {
 }
 
 
+
 .bg-pup {
     background-color: #800000;
 }
@@ -29,12 +30,10 @@ body {
     min-height: 420px;
 
     background-image:
-        linear-gradient(
-            to top,
+        url("../../public/assets/pupcampus.png"),
+        linear-gradient(to top,
             rgba(86, 0, 0, 0.9),
-            rgba(86, 0, 0, 0.15)
-        ),
-        url("images/university-landscape-placeholder.jpg");
+            rgba(86, 0, 0, 0.15));
 
     background-position: center;
     background-repeat: no-repeat;

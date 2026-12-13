@@ -250,7 +250,6 @@ try {
             <h4 class="text-white"><strong>BantaySinta</strong></h4>
             <div class="d-flex align-items-center gap-3">
                 <span id="timestamp" class="text-white d-none d-md-inline"></span>
-                <a href="dashboard.php" class="btn btn-warning btn-sm fw-bold">Dashboard</a>
             </div>
         </div>
     </nav>
@@ -276,7 +275,7 @@ try {
                         <p id="instruction" class="fw-semibold mt-3 mb-2"></p>
 
                         <div class="d-grid">
-                            <button type="button" id="captureBtn" class="btn btn-warning btn-lg fw-bold"></button>
+                            <button type="button" id="captureBtn" class="btn btn-warning btn-lg fw-bold rounded rounded-5"></button>
                         </div>
 
                         <div class="row g-2 mt-3">
@@ -360,7 +359,7 @@ try {
                             </p>
 
                             <div class="d-grid">
-                                <button type="submit" id="registerBtn" class="btn btn-warning btn-lg fw-bold" disabled>
+                                <button type="submit" id="registerBtn" class="btn btn-warning btn-lg fw-bold rounded rounded-5" disabled>
                                     Register student
                                 </button>
                             </div>

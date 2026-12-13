@@ -24,13 +24,13 @@
             <div class="col-lg-8 col-md-6 col-12 rounded shadow">
 
                 <!-- Dashboard Template -->
-                <div class="col-12 bg-grey p-4 rounded rounded-3 mt-3 shadow border border-black">
-                    <h4><strong>Camera 1:</strong> <span id="camStatus">Checking...</span></h4>
-                    <h4><strong>Camera 2:</strong> Not set up</h4>
+                <div class="col-12 bg-grey p-5 rounded rounded-3 mt-3 shadow border border-black">
+                    <h3><strong>Camera 1:</strong> <span id="camStatus">Checking...</span></h3><br>
+                    <h3><strong>Camera 2:</strong> Not set up</h3>
                 </div>
 
             </div>
-            <div class="col-lg-4 col-md-6 col-12 bg-grey p-2 ps-3">
+            <div class="col-lg-4 col-md-6 col-12 bg-grey p-3 ps-3">
                 <h2 class="text-dark"><strong>History</strong></h2>
                 <hr>
                 <div id="history"></div>
