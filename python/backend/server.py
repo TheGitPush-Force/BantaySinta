@@ -12,6 +12,8 @@ SNAP_DIR = os.path.join(BASE, "snapshots")
 state = {"jpg": None, "raw": None, "online": False, "events": []}   # raw = newest clean frame
 last_seen = {}
 COOLDOWN = 30                         # seconds a face must be gone before it's logged again
+STREAM_FPS = 15                       # video frames processed per second
+DETECT_EVERY = 0.1                    # seconds between frames sent to recognition
 last_manual = {"t": 0}
 encode_lock = threading.Lock()        # dlib: encode one photo at a time
 
@@ -54,6 +56,7 @@ def open_camera():
 def camera_loop(frame_q, result_q):
     cap = open_camera()
     results = []
+    last_frame = last_detect = 0
     while True:
         ok, frame = cap.read()
         if not ok:
@@ -64,12 +67,19 @@ def camera_loop(frame_q, result_q):
             time.sleep(1)
             cap = open_camera()                # so it recovers after replugging
             continue
+
+        now = time.time()
+        if now - last_frame < 1 / STREAM_FPS:  # skip extra frames
+            continue
+        last_frame = now
+
         state["online"] = True
         state["raw"] = frame.copy()            # clean copy for registration photos
 
         try:                                   # give the worker a frame if it's free
-            if frame_q.empty():
-                frame_q.put_nowait(frame)
+            if now - last_detect >= DETECT_EVERY and frame_q.empty():
+                frame_q.put_nowait(state["raw"])
+                last_detect = now
         except Exception:
             pass
         try:                                   # take the newest recognition result
