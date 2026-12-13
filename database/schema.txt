@@ -44,48 +44,6 @@ CREATE TABLE camera_tbl (
     is_active  BOOLEAN NOT NULL DEFAULT TRUE            -- deactivate, don't delete (entries point here)
 );
 
-
------------------------------------------------------------
--- STARTER DATA
------------------------------------------------------------
-
-INSERT INTO academicstatus_tbl (status_name) VALUES
-    ('Enrolled'), ('On Leave'), ('Dropped'), ('Graduated');
-
-INSERT INTO verificationresult_tbl (result_name) VALUES
-    ('Verified'), ('Not Verified');
-
-INSERT INTO authorizationstatus_tbl (status_name) VALUES
-    ('Authorized'), ('Denied');
-
-INSERT INTO role_tbl (role_name) VALUES
-    ('Admin'), ('Guard');
-
-INSERT INTO program_tbl (program_code, program_name, program_years) VALUES
-    ('BSEE', 'Bachelor of Science in Electrical Engineering', 4),
-    ('BSECE', 'Bachelor of Science in Electronics Engineering', 4),
-    ('BSIE', 'Bachelor of Science in Industrial Engineering', 4),
-    ('BSIT', 'Bachelor of Science in Information Technology', 4),
-    ('BSENT', 'Bachelor of Science in Entrepreneurship', 4),
-    ('BPAFA', 'Bachelor of Science in Public Administration with specialization in Fiscal Administration', 4),
-    ('BSPSY', 'Bachelor of Science in Psychology', 4);
-    ('BSEDEN', 'Bachelor of Secondary Education major in English', 4),
-    ('BTLED-ICT', 'Bachelor of Technology and Livelihood Education major in Information and Communication Technology', 4),
-    ('DIT', 'Diploma in Information Technology', 2),
-    ('DOMTLOM', 'Diploma in Office Management Technology with specialization in Legal Office Management', 2),
-
-INSERT INTO camera_tbl (name) VALUES
-    ('Camera 1');
-
-INSERT INTO user_tbl (username, password_hash, first_name, last_name, role_id)
-VALUES (
-    'admin',
-    'sampleadmin123',
-    'First', 'Admin',
-    (SELECT role_id FROM role_tbl WHERE role_name = 'Admin')
-);
-
-
 -- ---------------------------------------------------------
 -- CORE TABLES
 -- ---------------------------------------------------------
@@ -150,8 +108,44 @@ CREATE TABLE entry_tbl (
 );
 CREATE INDEX idx_entry_datetime ON entry_tbl (entry_datetime DESC);
 CREATE INDEX idx_entry_student  ON entry_tbl (student_id);
+-----------------------------------------------------------
+-- STARTER DATA
+-----------------------------------------------------------
 
+INSERT INTO academicstatus_tbl (status_name) VALUES
+    ('Enrolled'), ('On Leave'), ('Dropped'), ('Graduated');
 
+INSERT INTO verificationresult_tbl (result_name) VALUES
+    ('Verified'), ('Not Verified');
+
+INSERT INTO authorizationstatus_tbl (status_name) VALUES
+    ('Authorized'), ('Denied');
+
+INSERT INTO role_tbl (role_name) VALUES
+    ('Admin'), ('Guard');
+
+INSERT INTO program_tbl (program_code, program_name, program_years) VALUES
+    ('BSEE', 'Bachelor of Science in Electrical Engineering', 4),
+    ('BSECE', 'Bachelor of Science in Electronics Engineering', 4),
+    ('BSIE', 'Bachelor of Science in Industrial Engineering', 4),
+    ('BSIT', 'Bachelor of Science in Information Technology', 4),
+    ('BSENT', 'Bachelor of Science in Entrepreneurship', 4),
+    ('BPAFA', 'Bachelor of Science in Public Administration with specialization in Fiscal Administration', 4),
+    ('BSPSY', 'Bachelor of Science in Psychology', 4),
+    ('BSEDEN', 'Bachelor of Secondary Education major in English', 4),
+    ('BTLED-ICT', 'Bachelor of Technology and Livelihood Education major in Information and Communication Technology', 4),
+    ('DIT', 'Diploma in Information Technology', 2),
+    ('DOMTLOM', 'Diploma in Office Management Technology with specialization in Legal Office Management', 2);
+
+INSERT INTO camera_tbl (name) VALUES('Camera 1');
+
+INSERT INTO user_tbl (username, password_hash, first_name, last_name, role_id)
+VALUES (
+    'admin',
+    'sampleadmin123',
+    'First', 'Admin',
+    (SELECT role_id FROM role_tbl WHERE role_name = 'Admin')
+);
 -- ---------------------------------------------------------
 -- Student details + computed year level (used by the scanner and the UI)
 -- Year rolls over every August; change the '7 months' if the school year starts
@@ -190,6 +184,12 @@ RETURNS TABLE (
     ) last_enr ON true
     WHERE s.student_id = p_student_id;
 $$ LANGUAGE sql STABLE;
+
+CREATE OR REPLACE FUNCTION is_student_allowed(p_student_id INT)
+RETURNS BOOLEAN LANGUAGE sql STABLE AS $$
+    SELECT COALESCE(
+        (SELECT academic_status = 'Enrolled' FROM get_student(p_student_id)), false);
+$$;
 
 -- same thing for list pages / reports ("all 3rd years")
 CREATE VIEW student_current AS
@@ -366,6 +366,12 @@ LANGUAGE sql STABLE SECURITY DEFINER AS $$
     WHERE entry_datetime >= p_from AND entry_datetime < p_to + 1
     GROUP BY 1
     ORDER BY 1;
+$$;
+
+CREATE OR REPLACE FUNCTION is_student_allowed(p_student_id INT)
+RETURNS BOOLEAN LANGUAGE sql STABLE AS $$
+    SELECT COALESCE(
+        (SELECT academic_status = 'Enrolled' FROM get_student(p_student_id)), false);
 $$;
 
 
