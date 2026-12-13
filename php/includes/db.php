@@ -8,7 +8,7 @@ function db()
     $port = '5432';
     $name = 'BantaySintaDB';
     $user = 'postgres';
-    $pass = 'sam';
+    $pass = 'REGULATORdriver999';
 
     return new PDO("pgsql:host=$host;port=$port;dbname=$name", $user, $pass, [
         PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,

@@ -267,8 +267,8 @@ try {
             <!-- face capture -->
             <div class="col-lg-7">
                 <div class="card border-0 shadow rounded-4">
-                    <div class="card-body p-4">
-                        <h5 class="fw-bold text-pup mb-3">Face photos</h5>
+                    <div class="card-body p-5">
+                        <h5 class="fw-bold text-pup mb-3">Face Photos</h5>
 
                         <img id="feed" class="img-fluid w-100 bg-grey p-1 rounded-3 shadow-sm" alt="Camera feed">
 
@@ -306,7 +306,7 @@ try {
             <!-- student details -->
             <div class="col-lg-5">
                 <div class="card border-0 shadow rounded-4">
-                    <div class="card-body p-4">
+                    <div class="card-body p-5">
                         <h5 class="fw-bold text-pup mb-3">Student details</h5>
 
                         <form id="regForm" autocomplete="off">

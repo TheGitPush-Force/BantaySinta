@@ -26,34 +26,54 @@ $api = 'http://localhost:5000';
     </nav>
 
     <div class="container-fluid">
+        <div class="col-11 mx-auto mt-3">
 
-        <div class="col-11 mx-auto rounded p-4 mt-2 justify-content-center d-flex">
-            <img id="feed" class="img-fluid d-block mx-auto mt-2 p-1 bg-grey rounded-3 shadow"
-                alt="Main Camera" style="width:800px;max-width:100%;height:auto;">
-            <div class="flex-column">
-                <div class="bg-secondary text-white d-flex align-items-center justify-content-center rounded-3 shadow mt-2"
-                    style="width:350px;height:200px;">Camera 2 (not connected)</div>
-                <div class="bg-secondary text-white d-flex align-items-center justify-content-center rounded-3 shadow mt-2"
-                    style="width:350px;height:200px;">Camera 2 (not connected)</div>
+            <h5><strong>Monitor View</strong></h5>
+            <hr>
 
-                </a>
+            <div class="col-12 rounded d-flex ">
+                <div class="col">
+                    <img id="feed" class="img-fluid d-block ms-0 mx-auto p-1 bg-grey rounded rounded-3"
+                    alt="Main Camera" style="width:750px;height:400px;">
+                    <div class="d-flex p-1 gap-4 ms-2 mt-1">
+                        <a href="" class="btn bg-grey rounded rounded-3 p-3 px-5">Camera 1</a>
+                        <a href="" class="btn bg-grey rounded rounded-3 p-3 px-5">Camera 2</a>
+                        <!-- <a href="" class="btn bg-grey rounded rounded-3 p-3 px-5">Camera 3</a>
+                        <a href="" class="btn bg-grey rounded rounded-3 p-3 px-5">Camera 4</a> -->
+                    </div>
+                </div>
+
+                <div class="bg-grey text-white d-flex flex-column align-items-center justify-content-center rounded-3 me-4"
+                    style="width:400px;height:400px;">
+                    <!-- <img src="../../public/assets/verified.png" class="img-fluid d-block mx-auto bg-grey rounded rounded-circle mb-2"
+                        alt="Secondary Camera" style="width:80px;height:80px;">
+                    <h2 class="text-black mt-4">Verified!</h2>
+                    <h3 class="text-black mt-5">Name Detected:</h3>
+                    <h3 class="text-black">Juan Mayer</h3> -->
+                </div>
+                <!-- <div class="flex-column">
+                    <div class="bg-secondary text-white d-flex align-items-center justify-content-center rounded-3 shadow mt-2"
+                        style="width:350px;height:200px;">Camera 2 (not connected)</div>
+                    <div class="bg-secondary text-white d-flex align-items-center justify-content-center rounded-3 shadow mt-2"
+                        style="width:350px;height:200px;">Camera 2 (not connected)</div>
+
+                    </a>
+                </div> -->
+
             </div>
-
         </div>
     </div>
 
-    <?php include __DIR__ . '/../includes/notify.php'; ?>
-
-    <div class="position-fixed bottom-0 end-0 m-4 rounded rounded-5 d-flex align-items-center">
-        <a href="clientcam.php" class="btn btn-warning m-4 rounded rounded-5 shadow d-flex align-items-center justify-content-center" style="width: 150px; height: 60px; z-index: 1050;">
-            <div class="h5">Client Mode</div>
-        </a>
-        <a href="dashboard.php" class="btn btn-warning m-4 rounded rounded-5 shadow d-flex align-items-center justify-content-center" style="width: 150px; height: 60px; z-index: 1050;">
+    <div class="position-fixed bottom-0 start-0 m-1 rounded rounded-5 d-flex align-items-center">
+        <?php include __DIR__ . '/../includes/notify.php'; ?>
+        <a href="dashboard.php" class="btn btn-warning m-4 ms-1 me-1 rounded rounded-4 shadow d-flex align-items-center justify-content-center" style="width: 150px; height: 60px; z-index: 1050;">
             <div class="h5">Dashboard</div>
         </a>
+        <a href="clientcam.php" class="btn btn-warning m-4 rounded rounded-4 shadow d-flex align-items-center justify-content-center" style="width: 150px; height: 60px; z-index: 1050;">
+            <div class="h5">Client Mode</div>
+        </a>
+
     </div>
-
-
 
     </a>
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.9/dist/js/bootstrap.bundle.min.js"

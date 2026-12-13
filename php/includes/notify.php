@@ -5,9 +5,8 @@ $notifyApi = $api ?? 'http://localhost:5000';
 ?>
 
 <a href="#" id="notifyBtn"
-    class="btn btn-warning position-fixed bottom-0 start-0 m-4 rounded rounded-5 shadow d-flex align-items-center justify-content-center"
-    style="width: 110px; height: 60px; z-index: 1050;">
-    <div class="p">Notify Admin</div>
+    class="btn btn-warning m-4 rounded rounded-4 shadow d-flex align-items-center justify-content-center" style="width: 150px; height: 60px; z-index: 2000;">
+    <div class="h5">Notify Admin</div>
 </a>
 
 <script>
