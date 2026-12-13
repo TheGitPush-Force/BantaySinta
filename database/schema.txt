@@ -368,13 +368,6 @@ LANGUAGE sql STABLE SECURITY DEFINER AS $$
     ORDER BY 1;
 $$;
 
-CREATE OR REPLACE FUNCTION is_student_allowed(p_student_id INT)
-RETURNS BOOLEAN LANGUAGE sql STABLE AS $$
-    SELECT COALESCE(
-        (SELECT academic_status = 'Enrolled' FROM get_student(p_student_id)), false);
-$$;
-
-
 -- =========================================================
 -- USE OF STORED PROCEDURES FOR C_UD
 -- Aligned with BantaySinta student_entry_db schema (PG 14+)
