@@ -9,7 +9,8 @@ import face_logger
 BASE = os.path.dirname(os.path.abspath(__file__))
 SNAP_DIR = os.path.join(BASE, "snapshots")
 
-state = {"jpg": None, "raw": None, "online": False, "events": []}   # raw = newest clean frame
+CAMERAS = {1: 0, 2: 1}                # camera number -> device index (swap if reversed)
+state = {c: {"jpg": None, "raw": None, "online": False} for c in CAMERAS}
 last_seen = {}
 COOLDOWN = 30                         # seconds a face must be gone before it's logged again
 STREAM_FPS = 15                       # video frames processed per second
@@ -18,7 +19,7 @@ last_manual = {"t": 0}
 encode_lock = threading.Lock()        # dlib: encode one photo at a time
 
 
-def log_entry(student_no, dist):
+def log_entry(student_no, dist, cam):
     import psycopg2
     try:
         conn = psycopg2.connect(**DB)
@@ -28,44 +29,45 @@ def log_entry(student_no, dist):
                 row = cur.fetchone()
                 if row:
                     cur.execute("CALL sp_log_entry(%s, p_confidence => %s::real, p_camera => %s)",
-                                (row[0], 1 - dist, "Camera 1"))
+                                (row[0], 1 - dist, f"Camera {cam}"))
         finally:
             conn.close()
     except Exception as e:
         print("could not log entry:", e, flush=True)
 
 
-def record(results):
+def record(results, cam):
     now = time.time()
     for _, name, dist in results:
         if name == "Unknown":
             continue
-        if now - last_seen.get(name, 0) > COOLDOWN:
-            threading.Thread(target=log_entry, args=(name, dist), daemon=True).start()
-        last_seen[name] = now
+        if now - last_seen.get((cam, name), 0) > COOLDOWN:
+            threading.Thread(target=log_entry, args=(name, dist, cam), daemon=True).start()
+        last_seen[(cam, name)] = now
 
 
-def open_camera():
-    cap = cv2.VideoCapture(0)
+def open_camera(cam):
+    cap = cv2.VideoCapture(CAMERAS[cam], cv2.CAP_DSHOW)
     cap.set(cv2.CAP_PROP_FRAME_WIDTH, 640)
     cap.set(cv2.CAP_PROP_FRAME_HEIGHT, 480)
     cap.set(cv2.CAP_PROP_BUFFERSIZE, 1)
     return cap
 
 
-def camera_loop(frame_q, result_q):
-    cap = open_camera()
+def camera_loop(cam, frame_q, result_q):
+    me = state[cam]
+    cap = open_camera(cam)
     results = []
     last_frame = last_detect = 0
     while True:
         ok, frame = cap.read()
         if not ok:
-            state["online"] = False
-            state["raw"] = None
+            me["online"] = False
+            me["raw"] = me["jpg"] = None
             results = []
             cap.release()
             time.sleep(1)
-            cap = open_camera()                # so it recovers after replugging
+            cap = open_camera(cam)             # so it recovers after replugging
             continue
 
         now = time.time()
@@ -73,12 +75,12 @@ def camera_loop(frame_q, result_q):
             continue
         last_frame = now
 
-        state["online"] = True
-        state["raw"] = frame.copy()            # clean copy for registration photos
+        me["online"] = True
+        me["raw"] = frame.copy()               # clean copy for registration photos
 
         try:                                   # give the worker a frame if it's free
             if now - last_detect >= DETECT_EVERY and frame_q.empty():
-                frame_q.put_nowait(state["raw"])
+                frame_q.put_nowait(me["raw"])
                 last_detect = now
         except Exception:
             pass
@@ -87,7 +89,7 @@ def camera_loop(frame_q, result_q):
         except Exception:
             pass
         else:
-            record(results)
+            record(results, cam)
 
         for (top, right, bottom, left), name, dist in results:
             matched = name != "Unknown"
@@ -99,17 +101,17 @@ def camera_loop(frame_q, result_q):
 
         ok, jpg = cv2.imencode(".jpg", frame, [cv2.IMWRITE_JPEG_QUALITY, 70])
         if ok:
-            state["jpg"] = jpg.tobytes()
+            me["jpg"] = jpg.tobytes()
 
 
 app = Flask(__name__)
 CORS(app)
 
 
-def stream():
+def stream(cam):
     last = None
     while True:
-        jpg = state["jpg"]
+        jpg = state[cam]["jpg"]
         if jpg is None or jpg is last:
             time.sleep(0.02)
             continue
@@ -119,12 +121,16 @@ def stream():
 
 @app.get("/video_feed")
 def video_feed():
-    return Response(stream(), mimetype="multipart/x-mixed-replace; boundary=frame")
+    cam = request.args.get("cam", 1, type=int)
+    if cam not in CAMERAS:
+        return jsonify(ok=False, error="no such camera"), 404
+    return Response(stream(cam), mimetype="multipart/x-mixed-replace; boundary=frame")
 
 
 @app.get("/api/status")
 def status():
-    return jsonify(online=state["online"], events=state["events"])
+    return jsonify(online=state[1]["online"],
+                   cameras={c: s["online"] for c, s in state.items()})
 
 
 @app.post("/api/notify")
@@ -136,14 +142,10 @@ def notify_guard():
     return jsonify(ok=True)
 
 
-# ---------------------------------------------------------
-# student registration (PHP saves to the database; Python only does the face part)
-# ---------------------------------------------------------
-
 @app.get("/api/snapshot")
 def snapshot():
-    """one clean JPEG from the live camera (no boxes drawn on it)"""
-    frame = state["raw"]
+    """one clean JPEG from Camera 1, used by registration"""
+    frame = state[1]["raw"]
     if frame is None:
         return jsonify(ok=False, error="camera offline"), 503
     ok, jpg = cv2.imencode(".jpg", frame, [cv2.IMWRITE_JPEG_QUALITY, 92])
@@ -167,7 +169,9 @@ def encode():
 
 if __name__ == "__main__":
     mp.freeze_support()
-    frame_q, result_q = mp.Queue(maxsize=1), mp.Queue(maxsize=1)
-    mp.Process(target=worker, args=(frame_q, result_q), daemon=True).start()
-    threading.Thread(target=camera_loop, args=(frame_q, result_q), daemon=True).start()
+    frame_qs = {c: mp.Queue(maxsize=1) for c in CAMERAS}
+    result_qs = {c: mp.Queue(maxsize=1) for c in CAMERAS}
+    mp.Process(target=worker, args=(frame_qs, result_qs), daemon=True).start()
+    for c in CAMERAS:
+        threading.Thread(target=camera_loop, args=(c, frame_qs[c], result_qs[c]), daemon=True).start()
     app.run(host="127.0.0.1", port=5000, threaded=True, use_reloader=False)

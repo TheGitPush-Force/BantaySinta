@@ -1,5 +1,5 @@
 import os, time, traceback
-from collections import deque, Counter
+from collections import deque
 import cv2, numpy as np
 
 APP_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -9,13 +9,13 @@ MODEL = os.path.join(PROJECT_ROOT, "python", "models", "face_detection_yunet_202
 DB = dict(host="localhost", port=5432, dbname="BantaySintaDB",
           user="postgres", password="sam", connect_timeout=3)
 
-THRESHOLD = 0.45
+THRESHOLD = 0.45             # lower = stricter
 SW, SH = 384, 288            # YuNet detection size (multiples of 32)
-ENCODE_EVERY = 1.0           # seconds between encodings (try 1.2 if still slow)
-DETECT_CONF = 0.5            # lower = detects more, higher = stricter
+ENCODE_EVERY = 1.0           # seconds between encodings, per camera
+DETECT_CONF = 0.5
 RELOAD_EVERY = 30            # seconds, picks up new registrations
-TRACK_DISTANCE = 120         # pixels a face can move and still count as the same face
-TRACK_TIMEOUT = 1.5          # seconds before a missing face is forgotten
+TRACK_DISTANCE = 120
+TRACK_TIMEOUT = 4.0          # must be longer than the gap between two scans
 
 
 def load_faces():
@@ -45,23 +45,46 @@ def push(q, item):
         pass
 
 
-def worker(frame_q, result_q):
+def worker(frame_qs, result_qs):
     try:
-        run(frame_q, result_q)
+        run(frame_qs, result_qs)
     except Exception:
-        print("WORKER CRASHED:")
+        print("WORKER CRASHED:", flush=True)
         traceback.print_exc()
 
 
-def run(frame_q, result_q):
+def smooth(tracks, loc, name, dist):
+    """only accept a name when the last two scans agree"""
+    top, right, bottom, left = loc
+    c = ((left + right) / 2, (top + bottom) / 2)
+    now = time.time()
+    best = None
+    for t in tracks:
+        if abs(t["c"][0] - c[0]) < TRACK_DISTANCE and abs(t["c"][1] - c[1]) < TRACK_DISTANCE:
+            best = t
+            break
+    if best is None:
+        best = {"c": c, "hist": deque(maxlen=2), "seen": now}
+        tracks.append(best)
+    best["c"], best["seen"] = c, now
+    best["hist"].append((name, dist))
+    if len(best["hist"]) == 2:
+        (n1, d1), (n2, d2) = best["hist"]
+        if n1 == n2 != "Unknown":
+            return n1, (d1 + d2) / 2
+    return "Unknown", dist
+
+
+def run(frame_qs, result_qs):
     import face_recognition          # only this process loads dlib
 
     print("worker started")
     print("model file:", MODEL, "| exists:", os.path.exists(MODEL))
 
     names, encodings, last_load = [], [], 0
-
     detector = cv2.FaceDetectorYN.create(MODEL, "", (SW, SH), DETECT_CONF, 0.3, 5000)
+    # each camera keeps its own tracking, so faces don't get mixed up
+    cams = {c: {"tracks": [], "prev": [], "last_encode": 0} for c in frame_qs}
 
     def detect(frame):
         h, w = frame.shape[:2]
@@ -77,53 +100,13 @@ def run(frame_q, result_q):
                     boxes.append((top, right, bottom, left))
         return boxes
 
-    tracks = []
-
-    def smooth(loc, name, dist):
-        top, right, bottom, left = loc
-        c = ((left + right) / 2, (top + bottom) / 2)
-        now = time.time()
-        best = None
-        for t in tracks:
-            if abs(t["c"][0] - c[0]) < TRACK_DISTANCE and abs(t["c"][1] - c[1]) < TRACK_DISTANCE:
-                best = t
-                break
-        if best is None:
-            best = {"c": c, "hist": deque(maxlen=5), "seen": now}
-            tracks.append(best)
-        best["c"], best["seen"] = c, now
-        best["hist"].append((name, dist))
-        votes = Counter(n for n, _ in best["hist"] if n != "Unknown")
-        if votes:
-            n, count = votes.most_common(1)[0]
-            if count >= 2:
-                ds = [d for nn, d in best["hist"] if nn == n]
-                return n, sum(ds) / len(ds)
-        return "Unknown", dist
-
-    prev, last_encode = [], 0
-    while True:
-        frame = frame_q.get()
-        if frame is None:
-            break
-
-        if time.time() - last_load > RELOAD_EVERY:
-            last_load = time.time()
-            try:
-                names, encodings = load_faces()
-                print("loaded", len(encodings), "faces", flush=True)
-            except Exception as e:
-                print("could not load faces:", e, flush=True)
-
-        t0 = time.time()
+    def process(cam, frame, s):
         locs = detect(frame)
-        do_encode = bool(locs) and (time.time() - last_encode > ENCODE_EVERY
-                                    or len(locs) != len(prev))
+        prev = s["prev"]
         res = []
-        if do_encode:
-            last_encode = time.time()
-            encs = face_recognition.face_encodings(
-                cv2.cvtColor(frame, cv2.COLOR_BGR2RGB), locs)
+        if locs and (time.time() - s["last_encode"] > ENCODE_EVERY or len(locs) != len(prev)):
+            s["last_encode"] = time.time()
+            encs = face_recognition.face_encodings(cv2.cvtColor(frame, cv2.COLOR_BGR2RGB), locs)
             for loc, enc in zip(locs, encs):
                 name, dist = "Unknown", 1.0
                 if encodings:
@@ -132,7 +115,9 @@ def run(frame_q, result_q):
                     dist = float(d[i])
                     if dist < THRESHOLD:
                         name = names[i]
-                name, dist = smooth(loc, name, dist)
+                match = name
+                name, dist = smooth(s["tracks"], loc, name, dist)
+                print(f"cam {cam}: match={match} shown={name} distance={dist:.2f}", flush=True)
                 res.append((loc, name, dist))
         elif locs and prev:
             for loc in locs:      # move the box, keep the nearest old label
@@ -140,8 +125,26 @@ def run(frame_q, result_q):
                 near = min(prev, key=lambda r: abs((r[0][1] + r[0][3]) / 2 - cx)
                                              + abs((r[0][0] + r[0][2]) / 2 - cy))
                 res.append((loc, near[1], near[2]))
+        s["tracks"][:] = [t for t in s["tracks"] if time.time() - t["seen"] < TRACK_TIMEOUT]
+        s["prev"] = res
+        return res
 
-        tracks[:] = [t for t in tracks if time.time() - t["seen"] < TRACK_TIMEOUT]
-        prev = res
-        push(result_q, res)
-        print(f"pass: {time.time() - t0:.2f}s faces={len(locs)} {'(encoded)' if do_encode else ''}", flush=True)
+    while True:
+        if time.time() - last_load > RELOAD_EVERY:
+            last_load = time.time()
+            try:
+                names, encodings = load_faces()
+                print("loaded", len(encodings), "faces", flush=True)
+            except Exception as e:
+                print("could not load faces:", e, flush=True)
+
+        idle = True
+        for cam, q in frame_qs.items():          # take turns between cameras
+            try:
+                frame = q.get_nowait()
+            except Exception:
+                continue
+            idle = False
+            push(result_qs[cam], process(cam, frame, cams[cam]))
+        if idle:
+            time.sleep(0.01)

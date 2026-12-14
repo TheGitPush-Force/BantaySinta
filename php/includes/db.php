@@ -1,5 +1,4 @@
 <?php
-// Connection to PostgreSQL. Other pages do:  require_once 'db_connect.php';  then  db()->query(...)
 
 function db()
 {
@@ -8,7 +7,7 @@ function db()
     $port = '5432';
     $name = 'BantaySintaDB';
     $user = 'postgres';
-    $pass = 'REGULATORdriver999';
+    $pass = 'sam';
 
     return new PDO("pgsql:host=$host;port=$port;dbname=$name", $user, $pass, [
         PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
