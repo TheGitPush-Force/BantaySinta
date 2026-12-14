@@ -270,7 +270,7 @@ try {
                     <div class="card-body p-5">
                         <h5 class="fw-bold text-pup mb-3">Face Photos</h5>
 
-                        <img id="feed" class="img-fluid w-100 bg-grey p-1 rounded-3 shadow-sm" alt="Camera feed">
+                        <img id="feed" class="img-fluid bg-grey p-1 rounded-3 shadow-sm" alt="Camera feed" style="width:750px;height:420px;">
 
                         <p id="instruction" class="fw-semibold mt-3 mb-2"></p>
 
