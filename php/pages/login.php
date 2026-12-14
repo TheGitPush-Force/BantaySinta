@@ -60,8 +60,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 <div class="login-wrapper w-100">
 
                     <div class="text-center mb-4">
-                        <div class="brand-icon mx-auto mb-3">
-                            <img src="../../public/assets/pupstc.png" alt="PUP Logo" class="img-fluid" style="max-width: 80px;">
+                        <div class="brand-icon mx-auto mb-5">
+                            <img src="../../public/assets/pupstc.png" alt="PUP Logo" class="img-fluid" style="max-width: 120px;">
                         </div>
                         <h2 class="fw-bold text-pup mb-2">Welcome Back</h2>
                         <p class="text-secondary mb-0">Sign in to access the security dashboard.</p>
