@@ -959,3 +959,94 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
 $$;
 
 GRANT EXECUTE ON FUNCTION get_entry_history(INT, TIMESTAMPTZ, BIGINT) TO app_guard;
+
+--generate 1m in entry_tbl
+-- =========================================================
+-- Generate 1,000,000 test rows in entry_tbl
+-- Run after schema.txt, with at least one student enrolled (student_tbl).
+-- Needs to be run by the table owner (e.g. postgres).
+--
+-- Mix of data:
+--   ~90% known students  -> Verified, ~92% Authorized / ~8% Denied, confidence 0.55-0.99
+--   ~10% unknown people  -> Not Verified, no authorization, no student, 70% have a snapshot name
+--   ~5% of known entries are manual guard entries (user_id = guard1, if that user exists)
+--   spread over the last 180 days, 06:00-21:00 Asia/Manila, random camera
+--
+-- The BEFORE INSERT trigger is switched off during the load because it would
+--   (a) skip rows that look like repeat scans within 30 seconds, and
+--   (b) make a million inserts much slower.
+-- Every value it normally fills in is set below instead.
+-- It is inside a transaction, so if anything fails the trigger is left enabled.
+-- =========================================================
+
+BEGIN;
+
+DO $$
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM student_tbl) THEN
+        RAISE EXCEPTION 'student_tbl is empty - register some students first';
+    END IF;
+END $$;
+
+ALTER TABLE entry_tbl DISABLE TRIGGER entry_before_insert;
+
+WITH ref AS (
+    SELECT
+        (SELECT array_agg(student_id) FROM student_tbl)                                     AS students,
+        (SELECT array_agg(camera_id)  FROM camera_tbl WHERE is_active)                      AS cams,
+        (SELECT verification_result_id  FROM verificationresult_tbl  WHERE result_name = 'Verified')     AS v_ok,
+        (SELECT verification_result_id  FROM verificationresult_tbl  WHERE result_name = 'Not Verified') AS v_no,
+        (SELECT authorization_status_id FROM authorizationstatus_tbl WHERE status_name = 'Authorized')   AS a_ok,
+        (SELECT authorization_status_id FROM authorizationstatus_tbl WHERE status_name = 'Denied')       AS a_no,
+        (SELECT user_id FROM user_tbl WHERE username = 'guard1')                            AS guard
+),
+gen AS MATERIALIZED (      -- MATERIALIZED so each random value is drawn once per row
+    SELECT g,
+           random() AS r_kind, random() AS r_stu,  random() AS r_auth, random() AS r_user,
+           random() AS r_cam,  random() AS r_conf, random() AS r_day,  random() AS r_sec,
+           random() AS r_snap
+    FROM generate_series(1, 1000000) AS g
+)
+INSERT INTO entry_tbl
+    (student_id, entry_datetime, verification_result_id, authorization_status_id,
+     user_id, camera_id, confidence, snapshot)
+SELECT
+    -- student (NULL = unknown person)
+    CASE WHEN gen.r_kind >= 0.10
+         THEN ref.students[1 + floor(gen.r_stu * cardinality(ref.students))::int] END,
+    -- 1 to 180 days ago, between 06:00 and 21:00 Manila time
+    ((current_date - 1 - floor(gen.r_day * 180)::int)::timestamp
+        + interval '6 hours' + gen.r_sec * interval '15 hours') AT TIME ZONE 'Asia/Manila',
+    CASE WHEN gen.r_kind >= 0.10 THEN ref.v_ok ELSE ref.v_no END,
+    CASE WHEN gen.r_kind < 0.10  THEN NULL
+         WHEN gen.r_auth < 0.92  THEN ref.a_ok
+         ELSE ref.a_no END,
+    -- manual guard entry for a few known students, otherwise automatic (NULL)
+    CASE WHEN gen.r_kind >= 0.10 AND gen.r_user < 0.05 THEN ref.guard END,
+    ref.cams[1 + floor(gen.r_cam * cardinality(ref.cams))::int],
+    CASE WHEN gen.r_kind >= 0.10
+         THEN round((0.55 + gen.r_conf * 0.44)::numeric, 3)::real END,
+    -- unknown people: most have a snapshot file name, some do not (the files do not exist)
+    CASE WHEN gen.r_kind < 0.10 AND gen.r_snap < 0.70
+         THEN 'seed_' || gen.g || '.jpg' END
+FROM gen CROSS JOIN ref;
+
+ALTER TABLE entry_tbl ENABLE TRIGGER entry_before_insert;
+
+COMMIT;
+
+ANALYZE entry_tbl;
+
+-- quick check
+SELECT count(*)                                         AS total,
+       count(*) FILTER (WHERE student_id IS NULL)       AS unknown,
+       count(*) FILTER (WHERE user_id IS NOT NULL)      AS manual,
+       min(entry_datetime)::date                        AS first_day,
+       max(entry_datetime)::date                        AS last_day
+FROM entry_tbl;
+
+-- ---------------------------------------------------------
+-- To remove ALL entries again (TRUNCATE does not fire the row-level
+-- entry_protect trigger that blocks DELETE):
+--   TRUNCATE entry_tbl RESTART IDENTITY;
+-- ---------------------------------------------------------
