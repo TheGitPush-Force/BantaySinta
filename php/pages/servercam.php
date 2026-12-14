@@ -26,8 +26,9 @@ $api = 'http://localhost:5000';
     <div class="container-fluid">
         <div class="col-11 mx-auto mt-3">
 
-            <h5><strong>Monitor View</strong> - <span id="camName">Camera 1</span></h5>
-            <hr>
+            <div class="border-bottom border-secondary border-2 mb-3">
+                <h5><strong>Monitor View</strong> - <span id="camName">Camera 1</span></h5>
+            </div>
 
             <div class="col-12 rounded d-flex">
                 <div class="col">
