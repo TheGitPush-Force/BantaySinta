@@ -28,13 +28,14 @@ $api = 'http://localhost:5000';
     <div class="container-fluid">
         <div class="col-11 mx-auto mt-3">
 
-            <h5><strong>Monitor View</strong></h5>
-            <hr>
+            <div class="border-bottom border-secondary border-2 mb-3">
+                <h5><strong>Dashboard</strong></h5>
+            </div>
 
             <div class="col-12 rounded d-flex ">
                 <div class="col">
                     <img id="feed" class="img-fluid d-block ms-0 mx-auto p-1 bg-grey rounded rounded-3"
-                    alt="Main Camera" style="width:750px;height:420px;">
+                        alt="Main Camera" style="width:750px;height:420px;">
                     <div class="d-flex p-1 gap-4 ms-2 mt-1">
                         <a href="" class="btn bg-grey rounded rounded-3 p-3 px-5">Camera 1</a>
                         <a href="" class="btn bg-grey rounded rounded-3 p-3 px-5">Camera 2</a>

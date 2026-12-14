@@ -22,8 +22,10 @@
     <div class="container-fluid">
         <div class="row">
             <div class="col-lg-8 col-md-6 col-12 rounded p-4" style="height: 90vh; overflow-y: auto;">
-                <h3><strong>Dashboard</strong></h3>
-                <hr>
+                
+                <div class="border-bottom border-secondary border-2">
+                    <h3><strong>Dashboard</strong></h3>
+                </div>
 
                 <!-- Dashboard Template -->
                 <div class="col-12 bg-grey p-3 rounded rounded-3 mt-3 shadow shadow-1">
@@ -42,13 +44,25 @@
                 </div>
 
             </div>
+
             <div class="col-lg-4 col-md-6 col-12">
-                <div class="col-12 bg-grey p-4 ps-4 rounded rounded-3 mt-4" style="height: 85vh; overflow-y: auto;">
-                    <h3 class="text-dark"><strong>History</strong></h3>
+                <section class="mt-4 shadow-sm p-1 d-flex flex-column bg-grey rounded rounded-3" style="height:85vh; overflow:hidden;">
+                    <header class="d-flex align-items-center mb-1 justify-content-between p-1">
+                        <h3 class="my-2 ms-3"><strong>History</strong></h3>
+                    </header>
+                    <div id="history" class="flex-column p-2" style="overflow-y:auto;">
+                        <div class="p-2 text-center text-secondary">Loading entries...</div>
+                    </div>
+                </section>
+            </div>
+            <!-- <div class="col-lg-4 col-md-6 col-12 bg-grey">
+                <h3 class="text-black p-2 mt-3 ms-2"><strong>History</strong></h3>
+                <div class="col-12 bg-grey p-4 ps-4 rounded rounded-3" style="height: 85vh; overflow-y: auto;">
                     <div id="history"></div>
+
                 </div>
 
-            </div>
+            </div> -->
         </div>
 
 
