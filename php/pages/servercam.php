@@ -34,7 +34,7 @@ $api = 'http://localhost:5000';
             <div class="col-12 rounded d-flex ">
                 <div class="col">
                     <img id="feed" class="img-fluid d-block ms-0 mx-auto p-1 bg-grey rounded rounded-3"
-                    alt="Main Camera" style="width:750px;height:400px;">
+                    alt="Main Camera" style="width:750px;height:420px;">
                     <div class="d-flex p-1 gap-4 ms-2 mt-1">
                         <a href="" class="btn bg-grey rounded rounded-3 p-3 px-5">Camera 1</a>
                         <a href="" class="btn bg-grey rounded rounded-3 p-3 px-5">Camera 2</a>
@@ -44,7 +44,7 @@ $api = 'http://localhost:5000';
                 </div>
 
                 <div class="bg-grey text-white d-flex flex-column align-items-center justify-content-center rounded-3 me-4"
-                    style="width:400px;height:400px;">
+                    style="width:400px;height:420px;">
                     <!-- <img src="../../public/assets/verified.png" class="img-fluid d-block mx-auto bg-grey rounded rounded-circle mb-2"
                         alt="Secondary Camera" style="width:80px;height:80px;">
                     <h2 class="text-black mt-4">Verified!</h2>
@@ -66,11 +66,11 @@ $api = 'http://localhost:5000';
 
     <div class="position-fixed bottom-0 start-0 m-1 rounded rounded-5 d-flex align-items-center">
         <?php include __DIR__ . '/../includes/notify.php'; ?>
-        <a href="dashboard.php" class="btn btn-warning m-4 ms-1 me-1 rounded rounded-4 shadow d-flex align-items-center justify-content-center" style="width: 150px; height: 60px; z-index: 1050;">
-            <div class="h5">Dashboard</div>
+        <a href="dashboard.php" class="btn btn-warning m-4 ms-1 me-1 rounded rounded-4 shadow d-flex align-items-center justify-content-center" style="width: 125px; height: 45px; z-index: 1050;">
+            <div class="p">Dashboard</div>
         </a>
-        <a href="clientcam.php" class="btn btn-warning m-4 rounded rounded-4 shadow d-flex align-items-center justify-content-center" style="width: 150px; height: 60px; z-index: 1050;">
-            <div class="h5">Client Mode</div>
+        <a href="clientcam.php" class="btn btn-warning m-4 rounded rounded-4 shadow d-flex align-items-center justify-content-center" style="width: 125px; height: 45px; z-index: 1050;">
+            <div class="p">Client Mode</div>
         </a>
 
     </div>

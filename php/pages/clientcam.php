@@ -27,16 +27,17 @@
                 style="width: 820px; height: 380px;">
 
             <div class="col-12 col-lg-8 bg-grey mx-auto p-4 mt-3 rounded rounded-3 d-flex justify-content-around gap-5">
-                <div class="col-lg-8 col-12 d-flex">
+
+                <!-- <div class="col-lg-8 col-12 d-flex mt-1">
                     <h4 class="text-black"><strong>Name Detected:</strong></h4>
-                    <!-- <h4 class="text-black ms-3">Juan Mayer</h4> -->
+                    <h4 class="text-black ms-3">Juan Mayer</h4>
                 </div>
 
                 <div class="col-lg-2 col-12 px-2 d-flex align-self-end gap-2">
                     <img src="../../public/assets/verified.png" class="img-fluid d-block bg-grey rounded rounded-circle shadow"
                         alt="Secondary Camera" style="width:40px;height:40px;">
                     <h4 class="text-black mt-1">Verified!</h4>
-                </div>
+                </div> -->
 
             </div>
 
@@ -49,16 +50,13 @@
         </div>
 
     </div>
-    </div>
 
     <div class="position-fixed bottom-0 start-0 m-1 rounded rounded-5 d-flex align-items-center">
-
-        <?php include __DIR__ . '/../includes/notify.php'; ?>
-        <a href="servercam.php" class="btn btn-warning m-4 rounded rounded-4 shadow d-flex align-items-center justify-content-center" style="width: 150px; height: 60px; z-index: 1050;">
-            <div class="h5">Server Mode</div>
-        </a>
-
-    </div>
+            <?php include __DIR__ . '/../includes/notify.php'; ?>
+            <a href="servercam.php" class="btn btn-warning rounded rounded-4 shadow d-flex align-items-center justify-content-center" style="width: 125px; height: 45px; z-index: 1050;">
+                <div class="p">Server Mode</div>
+            </a>
+        </div>
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.9/dist/js/bootstrap.bundle.min.js"
         integrity="sha384-WyOxWvTyr1QaMPfiPJSv76iReVthorl5uWlFtZPyK0IEB0hGzo9y5Bp9mYanr8Bu"

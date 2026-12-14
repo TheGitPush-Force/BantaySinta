@@ -22,21 +22,21 @@
     <div class="container-fluid">
         <div class="row">
             <div class="col-lg-8 col-md-6 col-12 rounded p-4" style="height: 90vh; overflow-y: auto;">
-                <h2><strong>Dashboard</strong></h2>
+                <h3><strong>Dashboard</strong></h3>
                 <hr>
 
                 <!-- Dashboard Template -->
                 <div class="col-12 bg-grey p-3 rounded rounded-3 mt-3 shadow shadow-1">
-                    <h3><strong>Camera Status</strong></h3><br>
+                    <h4><strong>Camera Status</strong></h4><br>
 
                     <div class="d-flex ms-3">
                         <img src="../../public/assets/online.png" class="rounded-circle me-4" style="width: 30px; height: 30px; object-fit: cover;">
-                        <h4><strong>Camera 1:</strong> <span id="camStatus">Checking...</span></h4>
+                        <h5><strong>Camera 1:</strong> <span id="camStatus">Checking...</span></h5>
                     </div>
 
                     <div class="d-flex ms-3 mt-2 ">
                         <img src="../../public/assets/offline.png" class="rounded-circle me-4" style="width: 30px; height: 30px; object-fit: cover;">
-                        <h4><strong>Camera 2:</strong> Not set up</h4>
+                        <h5><strong>Camera 2:</strong> Not set up</h5>
                     </div>
 
                 </div>
@@ -44,7 +44,7 @@
             </div>
             <div class="col-lg-4 col-md-6 col-12">
                 <div class="col-12 bg-grey p-4 ps-4 rounded rounded-3 mt-4" style="height: 85vh; overflow-y: auto;">
-                    <h2 class="text-dark"><strong>History</strong></h2>
+                    <h3 class="text-dark"><strong>History</strong></h3>
                     <div id="history"></div>
                 </div>
 
@@ -55,8 +55,8 @@
 
         <div class="position-fixed bottom-0 start-0 m-1 rounded rounded-5 d-flex align-items-center">
             <?php include __DIR__ . '/../includes/notify.php'; ?>
-            <a href="servercam.php" class="btn btn-warning rounded rounded-4 shadow d-flex align-items-center justify-content-center" style="width: 150px; height: 60px; z-index: 1050;">
-                <div class="h5">Monitor View</div>
+            <a href="servercam.php" class="btn btn-warning rounded rounded-4 shadow d-flex align-items-center justify-content-center" style="width: 125px; height: 45px; z-index: 1050;">
+                <div class="p">Monitor View</div>
             </a>
         </div>
 
