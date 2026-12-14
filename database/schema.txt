@@ -921,4 +921,41 @@ WHERE username = 'admin';
 
 CALL sp_add_user('guard1', crypt('GuardPass123', gen_salt('bf', 10))::varchar,
                  'Test'::varchar, 'Guard'::varchar, 'Guard'::varchar);
+-- =========================================================
+-- Dashboard history pagination (keyset / "seek" pagination)
+-- Run once after schema.txt. Uses idx_entry_datetime_id
+-- (entry_datetime DESC, entry_id DESC), so page 1 and page 200,000
+-- cost about the same on 1M+ rows (LIMIT/OFFSET would not).
+-- =========================================================
 
+CREATE OR REPLACE FUNCTION get_entry_history(
+    p_limit       INT         DEFAULT 5,
+    p_before_time TIMESTAMPTZ DEFAULT NULL,   -- cursor: entry_datetime of the last row seen
+    p_before_id   BIGINT      DEFAULT NULL    -- cursor: entry_id of the last row seen
+) RETURNS TABLE (entry_id BIGINT, entry_datetime TIMESTAMPTZ, student_id INT,
+                 student_no VARCHAR, full_name TEXT, academic_status VARCHAR,
+                 authorization_status VARCHAR, time_label TEXT)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
+    SELECT e.entry_id, e.entry_datetime, e.student_id, s.student_no,
+           COALESCE(s.student_firstname || ' ' || s.student_lastname, 'Unknown'),
+           g.academic_status,
+           COALESCE(a.status_name, 'No decision'),
+           to_char(e.entry_datetime AT TIME ZONE 'Asia/Manila', 'Mon DD, YYYY HH12:MI:SS AM')
+    FROM (
+        -- cut the page first, so the joins only run on a few rows
+        SELECT x.entry_id, x.entry_datetime, x.student_id, x.authorization_status_id
+        FROM entry_tbl x
+        WHERE (x.entry_datetime, x.entry_id) <
+              (COALESCE(p_before_time, 'infinity'::timestamptz),
+               COALESCE(p_before_id, 9223372036854775807))
+        ORDER BY x.entry_datetime DESC, x.entry_id DESC
+        LIMIT p_limit
+    ) e
+    LEFT JOIN student_tbl s ON s.student_id = e.student_id
+    LEFT JOIN LATERAL get_student(e.student_id) g ON true
+    LEFT JOIN authorizationstatus_tbl a
+           ON a.authorization_status_id = e.authorization_status_id
+    ORDER BY e.entry_datetime DESC, e.entry_id DESC;
+$$;
+
+GRANT EXECUTE ON FUNCTION get_entry_history(INT, TIMESTAMPTZ, BIGINT) TO app_guard;
