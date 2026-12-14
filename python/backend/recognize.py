@@ -16,6 +16,7 @@ DETECT_CONF = 0.5
 RELOAD_EVERY = 30            # seconds, picks up new registrations
 TRACK_DISTANCE = 120
 TRACK_TIMEOUT = 4.0          # must be longer than the gap between two scans
+PENDING = "Checking"         # face seen, but two scans have not agreed yet (not logged)
 
 
 def load_faces():
@@ -70,9 +71,9 @@ def smooth(tracks, loc, name, dist):
     best["hist"].append((name, dist))
     if len(best["hist"]) == 2:
         (n1, d1), (n2, d2) = best["hist"]
-        if n1 == n2 != "Unknown":
+        if n1 == n2:                       # two scans agree: a student, or confirmed Unknown
             return n1, (d1 + d2) / 2
-    return "Unknown", dist
+    return PENDING, dist                   # first scan or scans disagree: not decided yet
 
 
 def run(frame_qs, result_qs):

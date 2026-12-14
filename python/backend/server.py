@@ -2,12 +2,15 @@ import os, time, threading, multiprocessing as mp
 import cv2
 from flask import Flask, Response, jsonify, request
 from flask_cors import CORS
-from recognize import worker, DB          # your recognition process
+from recognize import worker, DB, PENDING   # your recognition process
 import notify
 import face_logger
 
 BASE = os.path.dirname(os.path.abspath(__file__))
 SNAP_DIR = os.path.join(BASE, "snapshots")
+# cropped faces of people who are not enrolled; PHP serves them (student.php?snapshot=<entry_id>)
+UNKNOWN_DIR = os.path.abspath(os.path.join(BASE, "..", "..", "storage", "unknown"))
+UNKNOWN = "Unknown"
 
 CAMERAS = {1: 0, 2: 1}                # camera number -> device index (swap if reversed)
 state = {c: {"jpg": None, "raw": None, "online": False} for c in CAMERAS}
@@ -36,10 +39,45 @@ def log_entry(student_no, dist, cam):
         print("could not log entry:", e, flush=True)
 
 
-def record(results, cam):
+def crop_face(frame, box, pad=0.25):
+    """cut the face (plus some margin) out of the frame; box is (top, right, bottom, left)"""
+    top, right, bottom, left = box
+    h, w = frame.shape[:2]
+    py, px = int((bottom - top) * pad), int((right - left) * pad)
+    crop = frame[max(0, top - py):min(h, bottom + py), max(0, left - px):min(w, right + px)]
+    return crop.copy() if crop.size else None
+
+
+def log_unknown(face, cam):
+    """save the cropped face in storage/unknown and log an entry with no student"""
+    import psycopg2
+    try:
+        os.makedirs(UNKNOWN_DIR, exist_ok=True)
+        fname = f"{time.strftime('%Y%m%d-%H%M%S')}_cam{cam}.jpg"
+        cv2.imwrite(os.path.join(UNKNOWN_DIR, fname), face, [cv2.IMWRITE_JPEG_QUALITY, 92])
+        conn = psycopg2.connect(**DB)
+        try:
+            with conn, conn.cursor() as cur:
+                cur.execute("CALL sp_log_entry(%s::int, p_snapshot => %s, p_camera => %s)",
+                            (None, fname, f"Camera {cam}"))
+        finally:
+            conn.close()
+    except Exception as e:
+        print("could not log unknown entry:", e, flush=True)
+
+
+def record(results, cam, frame):
     now = time.time()
-    for _, name, dist in results:
-        if name == "Unknown":
+    for box, name, dist in results:
+        if name == PENDING:                # not decided yet, do not log anything
+            continue
+        if name == UNKNOWN:
+            # same rule as students: logged once, then again only after the face has been gone COOLDOWN seconds
+            if now - last_seen.get((cam, UNKNOWN), 0) > COOLDOWN:
+                face = crop_face(frame, box)
+                if face is not None:
+                    threading.Thread(target=log_unknown, args=(face, cam), daemon=True).start()
+            last_seen[(cam, UNKNOWN)] = now
             continue
         if now - last_seen.get((cam, name), 0) > COOLDOWN:
             threading.Thread(target=log_entry, args=(name, dist, cam), daemon=True).start()
@@ -89,12 +127,15 @@ def camera_loop(cam, frame_q, result_q):
         except Exception:
             pass
         else:
-            record(results, cam)
+            record(results, cam, me["raw"])
 
         for (top, right, bottom, left), name, dist in results:
-            matched = name != "Unknown"
-            color = (0, 200, 0) if matched else (0, 0, 255)
-            label = f"{name} - Recognized" if matched else "Unknown"
+            if name == PENDING:
+                color, label = (0, 200, 255), "Checking..."
+            elif name == UNKNOWN:
+                color, label = (0, 0, 255), "Unknown"
+            else:
+                color, label = (0, 200, 0), f"{name} - Recognized"
             cv2.rectangle(frame, (left, top), (right, bottom), color, 2)
             cv2.putText(frame, f"{label} ({dist:.2f})", (left, top - 8),
                         cv2.FONT_HERSHEY_SIMPLEX, 0.7, color, 2)

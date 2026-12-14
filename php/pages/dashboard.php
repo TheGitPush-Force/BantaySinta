@@ -50,9 +50,14 @@
                     <header class="d-flex align-items-center mb-1 justify-content-between p-1">
                         <h3 class="my-2 ms-3"><strong>History</strong></h3>
                     </header>
-                    <div id="history" class="flex-column p-2" style="overflow-y:auto;">
+                    <div id="history" class="flex-column p-2" style="overflow-y:auto; flex:1;">
                         <div class="p-2 text-center text-secondary">Loading entries...</div>
                     </div>
+                    <footer class="d-flex justify-content-between align-items-center p-2">
+                        <button id="newerBtn" class="btn btn-sm btn-outline-secondary" disabled>&laquo; Newer</button>
+                        <span id="pageLabel" class="small text-muted">Page 1</span>
+                        <button id="olderBtn" class="btn btn-sm btn-outline-secondary" disabled>Older &raquo;</button>
+                    </footer>
                 </section>
             </div>
             <!-- <div class="col-lg-4 col-md-6 col-12 bg-grey">
@@ -94,18 +99,23 @@
         let latest = null;
 
         function makeCard(e) {
+            const unknown = !e.student_id;
             const card = document.createElement('div');
-            card.className = 'col-12 bg-white rounded p-2 shadow mb-4 d-flex';
+            card.className = 'col-12 bg-white rounded p-2 shadow mb-4 d-flex' +
+                (unknown ? ' border border-danger border-2' : '');
 
             const img = document.createElement('img');
-            img.src = 'student.php?photo=' + e.student_id;
+            img.src = unknown ? 'student.php?snapshot=' + e.entry_id : 'student.php?photo=' + e.student_id;
+            img.onerror = () => { img.onerror = null; img.src = '../../public/assets/offline.png'; };
             img.alt = 'profile';
             img.className = 'rounded-circle me-2 mt-1';
             img.style.cssText = 'width:50px;height:50px;object-fit:cover';
 
+            const lines = unknown
+                ? ['Unidentified person', 'Not verified - ' + e.time_label]
+                : [e.full_name, e.student_no, e.academic_status, e.authorization_status + ' - ' + e.time_label];
             const info = document.createElement('div');
-            [e.full_name, e.student_no, e.academic_status, e.authorization_status + ' - ' + e.time]
-            .forEach((text, i) => {
+            lines.forEach((text, i) => {
                 const el = document.createElement(i === 0 ? 'h5' : 'h6');
                 el.className = 'ps-2';
                 el.textContent = text;
@@ -115,6 +125,49 @@
             card.append(img, info);
             return card;
         }
+
+        // ---- history pagination (5 per page, keyset cursor) ----
+        const newerBtn = document.getElementById('newerBtn');
+        const olderBtn = document.getElementById('olderBtn');
+        const pageLabel = document.getElementById('pageLabel');
+
+        let currentCursor = null; // null = newest page
+        let cursorStack = [];     // cursors of the pages we came from (for "Newer")
+        let nextCursor = null;
+
+        async function loadHistory(force = false) {
+            const url = new URL('student.php', location.href);
+            url.searchParams.set('history', 1);
+            if (currentCursor) {
+                url.searchParams.set('before_time', currentCursor.time);
+                url.searchParams.set('before_id', currentCursor.id);
+            }
+            const data = await (await fetch(url)).json();
+
+            const newest = data.rows[0]?.entry_id ?? 0;
+            if (force || newest !== latest) {
+                if (data.rows.length) {
+                    historyBox.replaceChildren(...data.rows.map(makeCard));
+                } else {
+                    historyBox.innerHTML = '<div class="p-2 text-center text-secondary">No entries yet</div>';
+                }
+                latest = newest;
+            }
+            nextCursor = data.next_cursor;
+            olderBtn.disabled = !nextCursor;
+            newerBtn.disabled = cursorStack.length === 0;
+            pageLabel.textContent = 'Page ' + (cursorStack.length + 1);
+        }
+
+        olderBtn.onclick = () => {
+            cursorStack.push(currentCursor);
+            currentCursor = nextCursor;
+            loadHistory(true).catch(err => console.error('history failed', err));
+        };
+        newerBtn.onclick = () => {
+            currentCursor = cursorStack.pop() ?? null;
+            loadHistory(true).catch(err => console.error('history failed', err));
+        };
 
         async function poll() {
             try {
@@ -126,12 +179,8 @@
                 camStatus.textContent = 'Server offline';
             }
             try {
-                const rows = await (await fetch('student.php?history=1')).json();
-                const newest = rows[0]?.entry_id ?? 0;
-                if (newest !== latest) {
-                    historyBox.replaceChildren(...rows.map(makeCard));
-                    latest = newest;
-                }
+                // auto-refresh only on page 1, so new entries don't pull you off the page you're reading
+                if (currentCursor === null) await loadHistory();
             } catch (err) {
                 console.error('history failed', err);
             }
