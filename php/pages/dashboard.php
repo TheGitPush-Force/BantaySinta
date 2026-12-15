@@ -123,7 +123,7 @@ try {
         <div class="row">
             <div class="col-lg-8 col-md-6 col-12 rounded p-4" style="height: 90vh; overflow-y: auto;">
 
-                <div class="border-bottom border-secondary border-2">
+                <div class="border-bottom border-secondary border-1">
                     <h3><strong>Dashboard</strong></h3>
                 </div>
 
@@ -132,15 +132,7 @@ try {
                     <h4><strong>Camera Status</strong></h4><br>
 
                     <div class="d-flex ms-3">
-<<<<<<< HEAD
-                        <img id="cam1Icon" src="../../public/assets/offline.png" class="rounded-circle me-4" style="width: 30px; height: 30px; object-fit: cover;">
-                        <h5><strong>Camera 1:</strong> <span id="cam1Status">Checking...</span></h5>
-                    </div>
 
-                    <div class="d-flex ms-3 mt-2 ">
-                        <img id="cam2Icon" src="../../public/assets/offline.png" class="rounded-circle me-4" style="width: 30px; height: 30px; object-fit: cover;">
-                        <h5><strong>Camera 2:</strong> <span id="cam2Status">Checking...</span></h5>
-=======
                         <img src="../../public/assets/online.png" class="rounded-circle me-4"
                             style="width: 30px; height: 30px; object-fit: cover;">
                         <h5><strong>Camera 1:</strong> <span id="camStatus">Checking...</span></h5>
@@ -150,12 +142,11 @@ try {
                         <img src="../../public/assets/offline.png" class="rounded-circle me-4"
                             style="width: 30px; height: 30px; object-fit: cover;">
                         <h5><strong>Camera 2:</strong> Not set up</h5>
->>>>>>> eb63dfa (Added data retrieval)
                     </div>
 
                 </div>
 
-                <div class="mb-3">
+                <div class="border-bottom border-secondary border-1 mb-3">
                     <h3><strong>Summary Report</strong></h3>
                 </div>
 
