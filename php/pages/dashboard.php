@@ -77,6 +77,7 @@
             <a href="servercam.php" class="btn btn-warning rounded rounded-4 shadow d-flex align-items-center justify-content-center" style="width: 125px; height: 45px; z-index: 1050;">
                 <div class="p">Monitor View</div>
             </a>
+            <?php include __DIR__ . '/../includes/register_button.php'; ?>
         </div>
 
     </div>
