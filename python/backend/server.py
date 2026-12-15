@@ -16,9 +16,12 @@ CAMERAS = {1: 0, 2: 1}                # camera number -> device index (swap if r
 state = {c: {"jpg": None, "raw": None, "online": False} for c in CAMERAS}
 last_seen = {}
 COOLDOWN = 30                         # seconds a face must be gone before it's logged again
+ALERT_COOLDOWN = 60                   # minimum seconds between automatic alerts (all cameras)
 STREAM_FPS = 15                       # video frames processed per second
 DETECT_EVERY = 0.1                    # seconds between frames sent to recognition
 last_manual = {"t": 0}
+last_auto = {"t": 0}
+alert_lock = threading.Lock()         # both cameras share the alert timer
 encode_lock = threading.Lock()        # dlib: encode one photo at a time
 
 
@@ -48,13 +51,26 @@ def crop_face(frame, box, pad=0.25):
     return crop.copy() if crop.size else None
 
 
+def alert_unknown(photo_path, cam):
+    """push an alert to the guard, unless one was just sent"""
+    with alert_lock:
+        now = time.time()
+        if now - last_auto["t"] < ALERT_COOLDOWN:
+            return
+        last_auto["t"] = now
+    notify.send_alert(photo_path,
+                      f"Unidentified person at Camera {cam}\n{time.strftime('%b %d, %Y %I:%M:%S %p')}")
+
+
 def log_unknown(face, cam):
-    """save the cropped face in storage/unknown and log an entry with no student"""
+    """save the cropped face in storage/unknown, alert the guard, and log an entry with no student"""
     import psycopg2
     try:
         os.makedirs(UNKNOWN_DIR, exist_ok=True)
         fname = f"{time.strftime('%Y%m%d-%H%M%S')}_cam{cam}.jpg"
-        cv2.imwrite(os.path.join(UNKNOWN_DIR, fname), face, [cv2.IMWRITE_JPEG_QUALITY, 92])
+        path = os.path.join(UNKNOWN_DIR, fname)
+        cv2.imwrite(path, face, [cv2.IMWRITE_JPEG_QUALITY, 92])
+        alert_unknown(path, cam)          # before the DB, so a DB error won't block the alert
         conn = psycopg2.connect(**DB)
         try:
             with conn, conn.cursor() as cur:
