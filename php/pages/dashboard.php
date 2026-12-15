@@ -133,9 +133,9 @@ try {
 
                     <div class="d-flex ms-3">
 
-                        <img src="../../public/assets/online.png" class="rounded-circle me-4"
+                        <img id="cam1Icon" src="../../public/assets/offline.png" class="rounded-circle me-4"
                             style="width: 30px; height: 30px; object-fit: cover;">
-                        <h5><strong>Camera 1:</strong> <span id="camStatus">Checking...</span></h5>
+                        <h5><strong>Camera 1:</strong> <span id="cam1Status">Checking...</span></h5>
                     </div>
 
                     <div class="d-flex ms-3 mt-2 ">
@@ -384,9 +384,10 @@ try {
         let latest = null;
 
         function setCamera(num, online, text) {
-            document.getElementById('cam' + num + 'Status').textContent = text;
-            document.getElementById('cam' + num + 'Icon').src =
-                '../../public/assets/' + (online ? 'online.png' : 'offline.png');
+            const statusEl = document.getElementById('cam' + num + 'Status');
+            const iconEl = document.getElementById('cam' + num + 'Icon');
+            if (statusEl) statusEl.textContent = text;
+            if (iconEl) iconEl.src = '../../public/assets/' + (online ? 'online.png' : 'offline.png');
         }
 
         function makeCard(e) {
@@ -462,20 +463,25 @@ try {
 
         async function poll() {
             try {
-                const d = await (await fetch(API + '/api/status', {
-                    signal: AbortSignal.timeout(3000)
-                })).json();
-                [1, 2].forEach(n => setCamera(n, d.cameras[n], d.cameras[n] ? 'Active' : 'Offline'));
-            } catch {
-                [1, 2].forEach(n => setCamera(n, false, 'Server offline'));
+                // camera status
+                try {
+                    const d = await (await fetch(API + '/api/status', {
+                        signal: AbortSignal.timeout(3000)
+                    })).json();
+                    setCamera(1, !!d.cameras[1], d.cameras[1] ? 'Active' : 'Offline');
+                } catch (err) {
+                    setCamera(1, false, 'Server offline');
+                }
+
+                // history (auto-refresh only on page 1, so new entries don't pull you off the page you're reading)
+                try {
+                    if (currentCursor === null) await loadHistory();
+                } catch (err) {
+                    console.error('history failed', err);
+                }
+            } finally {
+                setTimeout(poll, 2000);
             }
-            try {
-                // auto-refresh only on page 1, so new entries don't pull you off the page you're reading
-                if (currentCursor === null) await loadHistory();
-            } catch (err) {
-                console.error('history failed', err);
-            }
-            setTimeout(poll, 2000);
         }
         poll();
     </script>
