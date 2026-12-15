@@ -7,7 +7,7 @@ A Real-time Facial Recognition Security System for PUP Sto. Tomas
 - `php/includes/` - database and shared PHP components
 - `public/css/` - stylesheets
 - `public/assets/` - image assets
-- `python/app/` - Flask and face-processing services
+- `python/backend/` - Flask and face-processing services
 - `python/models/` - YuNet model
 - `python/data/known_faces/` - registered known-face images
 - `storage/face_photos/` - student registration photos
@@ -18,8 +18,8 @@ A Real-time Facial Recognition Security System for PUP Sto. Tomas
 
 Start the Python face server:
 
-```bash
-.venv/bin/python python/app/server.py
+```bat
+.venv\Scripts\python.exe python\backend\server.py
 ```
 
 Open the PHP app through XAMPP at:

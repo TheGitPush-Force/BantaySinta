@@ -1,3 +1,6 @@
+<?php
+$api = 'http://localhost:5000';
+?>
 <!DOCTYPE html>
 <html lang="en">
 
@@ -19,44 +22,38 @@
         </div>
     </nav>
 
-    <div class="container-fluid">
+    <div class="container-fluid mt-3 mb-5 pb-5">
 
-        <div class="col-11 mx-auto rounded p-2 justify-content-center">
-            <h3 class="text-center"><strong>Face Scanner</strong></h3>
-            <img src="..." class="img-fluid mx-auto d-block p-1 bg-grey rounded rounded-3" alt="Main Camera"
-                style="width: 820px; height: 380px;">
+        <div class="col-11 mx-auto">
+            <h3 class="text-center mb-3"><strong>Face Scanner</strong></h3>
 
-            <div class="col-12 col-lg-8 bg-grey mx-auto p-4 mt-3 rounded rounded-3 d-flex justify-content-around gap-5">
-
-                <!-- <div class="col-lg-8 col-12 d-flex mt-1">
-                    <h4 class="text-black"><strong>Name Detected:</strong></h4>
-                    <h4 class="text-black ms-3">Juan Mayer</h4>
+            <div class="row g-3">
+                <div class="col-12 col-lg-6">
+                    <div class="bg-grey rounded rounded-3 shadow p-2">
+                        <h5 class="text-center"><strong>Camera 1</strong></h5>
+                        <img data-cam="1" class="w-100 d-block rounded rounded-3 bg-dark" alt="Camera 1"
+                            style="aspect-ratio: 4 / 3; object-fit: contain;">
+                    </div>
                 </div>
 
-                <div class="col-lg-2 col-12 px-2 d-flex align-self-end gap-2">
-                    <img src="../../public/assets/verified.png" class="img-fluid d-block bg-grey rounded rounded-circle shadow"
-                        alt="Secondary Camera" style="width:40px;height:40px;">
-                    <h4 class="text-black mt-1">Verified!</h4>
-                </div> -->
-
+                <div class="col-12 col-lg-6">
+                    <div class="bg-grey rounded rounded-3 shadow p-2">
+                        <h5 class="text-center"><strong>Camera 2</strong></h5>
+                        <img data-cam="2" class="w-100 d-block rounded rounded-3 bg-dark" alt="Camera 2"
+                            style="aspect-ratio: 4 / 3; object-fit: contain;">
+                    </div>
+                </div>
             </div>
-
-            <div class="d-flex justify-content-between mt-2">
-                <!-- <h2>Juan Mayer</h2>
-                <h2>Verified</h2> -->
-            </div>
-
-
         </div>
 
     </div>
 
     <div class="position-fixed bottom-0 start-0 m-1 rounded rounded-5 d-flex align-items-center">
-            <?php include __DIR__ . '/../includes/notify.php'; ?>
-            <a href="servercam.php" class="btn btn-warning rounded rounded-4 shadow d-flex align-items-center justify-content-center" style="width: 125px; height: 45px; z-index: 1050;">
-                <div class="p">Server Mode</div>
-            </a>
-        </div>
+        <?php include __DIR__ . '/../includes/notify.php'; ?>
+        <a href="servercam.php" class="btn btn-warning rounded rounded-4 shadow d-flex align-items-center justify-content-center" style="width: 125px; height: 45px; z-index: 1050;">
+            <div class="p">Server Mode</div>
+        </a>
+    </div>
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.9/dist/js/bootstrap.bundle.min.js"
         integrity="sha384-WyOxWvTyr1QaMPfiPJSv76iReVthorl5uWlFtZPyK0IEB0hGzo9y5Bp9mYanr8Bu"
@@ -69,6 +66,17 @@
         }
 
         setInterval(clock, 1000);
+
+        const API = '<?= $api ?>';
+
+        document.querySelectorAll('img[data-cam]').forEach(feed => {
+            function connect() {
+                feed.src = API + '/video_feed?cam=' + feed.dataset.cam + '&t=' + Date.now();
+            }
+
+            feed.onerror = () => setTimeout(connect, 3000);
+            connect();
+        });
     </script>
 </body>
 
