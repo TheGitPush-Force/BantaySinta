@@ -32,13 +32,13 @@
                     <h4><strong>Camera Status</strong></h4><br>
 
                     <div class="d-flex ms-3">
-                        <img src="../../public/assets/online.png" class="rounded-circle me-4" style="width: 30px; height: 30px; object-fit: cover;">
-                        <h5><strong>Camera 1:</strong> <span id="camStatus">Checking...</span></h5>
+                        <img id="cam1Icon" src="../../public/assets/offline.png" class="rounded-circle me-4" style="width: 30px; height: 30px; object-fit: cover;">
+                        <h5><strong>Camera 1:</strong> <span id="cam1Status">Checking...</span></h5>
                     </div>
 
                     <div class="d-flex ms-3 mt-2 ">
-                        <img src="../../public/assets/offline.png" class="rounded-circle me-4" style="width: 30px; height: 30px; object-fit: cover;">
-                        <h5><strong>Camera 2:</strong> Not set up</h5>
+                        <img id="cam2Icon" src="../../public/assets/offline.png" class="rounded-circle me-4" style="width: 30px; height: 30px; object-fit: cover;">
+                        <h5><strong>Camera 2:</strong> <span id="cam2Status">Checking...</span></h5>
                     </div>
 
                 </div>
@@ -95,9 +95,14 @@
         setInterval(clock, 1000);
 
         const API = 'http://localhost:5000';
-        const camStatus = document.getElementById('camStatus');
         const historyBox = document.getElementById('history');
         let latest = null;
+
+        function setCamera(num, online, text) {
+            document.getElementById('cam' + num + 'Status').textContent = text;
+            document.getElementById('cam' + num + 'Icon').src =
+                '../../public/assets/' + (online ? 'online.png' : 'offline.png');
+        }
 
         function makeCard(e) {
             const unknown = !e.student_id;
@@ -175,9 +180,9 @@
                 const d = await (await fetch(API + '/api/status', {
                     signal: AbortSignal.timeout(3000)
                 })).json();
-                camStatus.textContent = d.online ? 'Active' : 'Offline';
+                [1, 2].forEach(n => setCamera(n, d.cameras[n], d.cameras[n] ? 'Active' : 'Offline'));
             } catch {
-                camStatus.textContent = 'Server offline';
+                [1, 2].forEach(n => setCamera(n, false, 'Server offline'));
             }
             try {
                 // auto-refresh only on page 1, so new entries don't pull you off the page you're reading
