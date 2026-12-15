@@ -186,7 +186,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         handle_register($api);
     } catch (Throwable $e) {
         error_log('register_student: ' . $e);
-        json_out(['ok' => false, 'error' => 'Database error. Check the PHP error log.'], 500);
+        json_out(['ok' => false, 'error' => 'Registration failed. Check the PHP error log.'], 500);
     }
     exit;
 }
