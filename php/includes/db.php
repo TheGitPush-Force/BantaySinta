@@ -1,11 +1,12 @@
 <?php
 
-// match your local PostgreSQL settings
-const DB_HOST = 'localhost';
+// SERVER1, SERVER2. libpq tries them in order and keeps the first writable one.
+const DB_HOST = '192.168.18.28,192.168.18.18';
 const DB_PORT = '5432';
 const DB_NAME = 'test';
 const DB_USER = 'app_login';   // NOT postgres
 const DB_PASS = 'App_New';     // must match the app_login password in the DB
+const DB_TIMEOUT = 3;          // seconds per connection attempt
 
 // session role_name => postgres role
 const ROLE_MAP = [
@@ -15,21 +16,30 @@ const ROLE_MAP = [
 
 function connect(): PDO
 {
-    return new PDO(
-        'pgsql:host=' . DB_HOST . ';port=' . DB_PORT . ';dbname=' . DB_NAME,
-        DB_USER,
-        DB_PASS,
-        [
-            PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
-            PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
-        ]
-    );
+    try {
+        return new PDO(
+            'pgsql:host=' . DB_HOST . ';port=' . DB_PORT . ';dbname=' . DB_NAME
+                . ';target_session_attrs=read-write',
+            DB_USER,
+            DB_PASS,
+            [
+                PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
+                PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+                PDO::ATTR_PERSISTENT         => false,
+                // pdo_pgsql sets connect_timeout from this option
+                PDO::ATTR_TIMEOUT            => DB_TIMEOUT,
+            ]
+        );
+    } catch (PDOException $e) {
+        // real reason goes to the PHP error log, not to the browser
+        error_log('DB connection failed: ' . $e->getMessage());
+        http_response_code(503);
+        header('Content-Type: application/json');
+        echo json_encode(['error' => 'No writable database server available']);
+        exit;
+    }
 }
 
-/**
- * db(true) -> app_login only (login page, for get_login)
- * db()     -> needs a logged-in session (auth.php loads it), then SET ROLE
- */
 function db(bool $anonymous = false): PDO
 {
     static $pdo = null;
