@@ -979,74 +979,188 @@ GRANT EXECUTE ON FUNCTION get_entry_history(INT, TIMESTAMPTZ, BIGINT) TO app_gua
 -- It is inside a transaction, so if anything fails the trigger is left enabled.
 -- =========================================================
 
-BEGIN;
+-- BEGIN;
 
-DO $$
-BEGIN
-    IF NOT EXISTS (SELECT 1 FROM student_tbl) THEN
-        RAISE EXCEPTION 'student_tbl is empty - register some students first';
-    END IF;
-END $$;
+-- DO $$
+-- BEGIN
+--     IF NOT EXISTS (SELECT 1 FROM student_tbl) THEN
+--         RAISE EXCEPTION 'student_tbl is empty - register some students first';
+--     END IF;
+-- END $$;
 
-ALTER TABLE entry_tbl DISABLE TRIGGER entry_before_insert;
+-- ALTER TABLE entry_tbl DISABLE TRIGGER entry_before_insert;
 
-WITH ref AS (
-    SELECT
-        (SELECT array_agg(student_id) FROM student_tbl)                                     AS students,
-        (SELECT array_agg(camera_id)  FROM camera_tbl WHERE is_active)                      AS cams,
-        (SELECT verification_result_id  FROM verificationresult_tbl  WHERE result_name = 'Verified')     AS v_ok,
-        (SELECT verification_result_id  FROM verificationresult_tbl  WHERE result_name = 'Not Verified') AS v_no,
-        (SELECT authorization_status_id FROM authorizationstatus_tbl WHERE status_name = 'Authorized')   AS a_ok,
-        (SELECT authorization_status_id FROM authorizationstatus_tbl WHERE status_name = 'Denied')       AS a_no,
-        (SELECT user_id FROM user_tbl WHERE username = 'guard1')                            AS guard
-),
-gen AS MATERIALIZED (      -- MATERIALIZED so each random value is drawn once per row
-    SELECT g,
-           random() AS r_kind, random() AS r_stu,  random() AS r_auth, random() AS r_user,
-           random() AS r_cam,  random() AS r_conf, random() AS r_day,  random() AS r_sec,
-           random() AS r_snap
-    FROM generate_series(1, 1000000) AS g
-)
-INSERT INTO entry_tbl
-    (student_id, entry_datetime, verification_result_id, authorization_status_id,
-     user_id, camera_id, confidence, snapshot)
-SELECT
-    -- student (NULL = unknown person)
-    CASE WHEN gen.r_kind >= 0.10
-         THEN ref.students[1 + floor(gen.r_stu * cardinality(ref.students))::int] END,
-    -- 1 to 180 days ago, between 06:00 and 21:00 Manila time
-    ((current_date - 1 - floor(gen.r_day * 180)::int)::timestamp
-        + interval '6 hours' + gen.r_sec * interval '15 hours') AT TIME ZONE 'Asia/Manila',
-    CASE WHEN gen.r_kind >= 0.10 THEN ref.v_ok ELSE ref.v_no END,
-    CASE WHEN gen.r_kind < 0.10  THEN NULL
-         WHEN gen.r_auth < 0.92  THEN ref.a_ok
-         ELSE ref.a_no END,
-    -- manual guard entry for a few known students, otherwise automatic (NULL)
-    CASE WHEN gen.r_kind >= 0.10 AND gen.r_user < 0.05 THEN ref.guard END,
-    ref.cams[1 + floor(gen.r_cam * cardinality(ref.cams))::int],
-    CASE WHEN gen.r_kind >= 0.10
-         THEN round((0.55 + gen.r_conf * 0.44)::numeric, 3)::real END,
-    -- unknown people: most have a snapshot file name, some do not (the files do not exist)
-    CASE WHEN gen.r_kind < 0.10 AND gen.r_snap < 0.70
-         THEN 'seed_' || gen.g || '.jpg' END
-FROM gen CROSS JOIN ref;
+-- WITH ref AS (
+--     SELECT
+--         (SELECT array_agg(student_id) FROM student_tbl)                                     AS students,
+--         (SELECT array_agg(camera_id)  FROM camera_tbl WHERE is_active)                      AS cams,
+--         (SELECT verification_result_id  FROM verificationresult_tbl  WHERE result_name = 'Verified')     AS v_ok,
+--         (SELECT verification_result_id  FROM verificationresult_tbl  WHERE result_name = 'Not Verified') AS v_no,
+--         (SELECT authorization_status_id FROM authorizationstatus_tbl WHERE status_name = 'Authorized')   AS a_ok,
+--         (SELECT authorization_status_id FROM authorizationstatus_tbl WHERE status_name = 'Denied')       AS a_no,
+--         (SELECT user_id FROM user_tbl WHERE username = 'guard1')                            AS guard
+-- ),
+-- gen AS MATERIALIZED (      -- MATERIALIZED so each random value is drawn once per row
+--     SELECT g,
+--            random() AS r_kind, random() AS r_stu,  random() AS r_auth, random() AS r_user,
+--            random() AS r_cam,  random() AS r_conf, random() AS r_day,  random() AS r_sec,
+--            random() AS r_snap
+--     FROM generate_series(1, 1000000) AS g
+-- )
+-- INSERT INTO entry_tbl
+--     (student_id, entry_datetime, verification_result_id, authorization_status_id,
+--      user_id, camera_id, confidence, snapshot)
+-- SELECT
+--     -- student (NULL = unknown person)
+--     CASE WHEN gen.r_kind >= 0.10
+--          THEN ref.students[1 + floor(gen.r_stu * cardinality(ref.students))::int] END,
+--     -- 1 to 180 days ago, between 06:00 and 21:00 Manila time
+--     ((current_date - 1 - floor(gen.r_day * 180)::int)::timestamp
+--         + interval '6 hours' + gen.r_sec * interval '15 hours') AT TIME ZONE 'Asia/Manila',
+--     CASE WHEN gen.r_kind >= 0.10 THEN ref.v_ok ELSE ref.v_no END,
+--     CASE WHEN gen.r_kind < 0.10  THEN NULL
+--          WHEN gen.r_auth < 0.92  THEN ref.a_ok
+--          ELSE ref.a_no END,
+--     -- manual guard entry for a few known students, otherwise automatic (NULL)
+--     CASE WHEN gen.r_kind >= 0.10 AND gen.r_user < 0.05 THEN ref.guard END,
+--     ref.cams[1 + floor(gen.r_cam * cardinality(ref.cams))::int],
+--     CASE WHEN gen.r_kind >= 0.10
+--          THEN round((0.55 + gen.r_conf * 0.44)::numeric, 3)::real END,
+--     -- unknown people: most have a snapshot file name, some do not (the files do not exist)
+--     CASE WHEN gen.r_kind < 0.10 AND gen.r_snap < 0.70
+--          THEN 'seed_' || gen.g || '.jpg' END
+-- FROM gen CROSS JOIN ref;
 
-ALTER TABLE entry_tbl ENABLE TRIGGER entry_before_insert;
+-- ALTER TABLE entry_tbl ENABLE TRIGGER entry_before_insert;
 
-COMMIT;
+-- COMMIT;
 
-ANALYZE entry_tbl;
+-- ANALYZE entry_tbl;
 
--- quick check
-SELECT count(*)                                         AS total,
-       count(*) FILTER (WHERE student_id IS NULL)       AS unknown,
-       count(*) FILTER (WHERE user_id IS NOT NULL)      AS manual,
-       min(entry_datetime)::date                        AS first_day,
-       max(entry_datetime)::date                        AS last_day
-FROM entry_tbl;
+-- -- quick check
+-- SELECT count(*)                                         AS total,
+--        count(*) FILTER (WHERE student_id IS NULL)       AS unknown,
+--        count(*) FILTER (WHERE user_id IS NOT NULL)      AS manual,
+--        min(entry_datetime)::date                        AS first_day,
+--        max(entry_datetime)::date                        AS last_day
+-- FROM entry_tbl;
 
 -- ---------------------------------------------------------
 -- To remove ALL entries again (TRUNCATE does not fire the row-level
 -- entry_protect trigger that blocks DELETE):
 --   TRUNCATE entry_tbl RESTART IDENTITY;
 -- ---------------------------------------------------------
+
+-- 1. the pagination function (from your pagination script)
+CREATE OR REPLACE FUNCTION get_entry_history(
+    p_limit       INT         DEFAULT 5,
+    p_before_time TIMESTAMPTZ DEFAULT NULL,
+    p_before_id   BIGINT      DEFAULT NULL
+) RETURNS TABLE (entry_id BIGINT, entry_datetime TIMESTAMPTZ, student_id INT,
+                 student_no VARCHAR, full_name TEXT, academic_status VARCHAR,
+                 authorization_status VARCHAR, time_label TEXT)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
+    SELECT e.entry_id, e.entry_datetime, e.student_id, s.student_no,
+           COALESCE(s.student_firstname || ' ' || s.student_lastname, 'Unknown'),
+           g.academic_status,
+           COALESCE(a.status_name, 'No decision'),
+           to_char(e.entry_datetime AT TIME ZONE 'Asia/Manila', 'Mon DD, YYYY HH12:MI:SS AM')
+    FROM (
+        SELECT x.entry_id, x.entry_datetime, x.student_id, x.authorization_status_id
+        FROM entry_tbl x
+        WHERE (x.entry_datetime, x.entry_id) <
+              (COALESCE(p_before_time, 'infinity'::timestamptz),
+               COALESCE(p_before_id, 9223372036854775807))
+        ORDER BY x.entry_datetime DESC, x.entry_id DESC
+        LIMIT p_limit
+    ) e
+    LEFT JOIN student_tbl s ON s.student_id = e.student_id
+    LEFT JOIN LATERAL get_student(e.student_id) g ON true
+    LEFT JOIN authorizationstatus_tbl a
+           ON a.authorization_status_id = e.authorization_status_id
+    ORDER BY e.entry_datetime DESC, e.entry_id DESC;
+$$;
+
+-- 2. remove direct table access
+REVOKE ALL ON ALL TABLES    IN SCHEMA public FROM app_admin, app_guard;
+REVOKE ALL ON ALL SEQUENCES IN SCHEMA public FROM app_admin, app_guard;
+
+-- 3. wrappers for student.php
+CREATE OR REPLACE FUNCTION get_front_photo(p_student_id INT)
+RETURNS VARCHAR LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
+    SELECT photo FROM face_tbl WHERE student_id = p_student_id AND angle = 'front' LIMIT 1;
+$$;
+
+CREATE OR REPLACE FUNCTION get_unknown_snapshot(p_entry_id BIGINT)
+RETURNS VARCHAR LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
+    SELECT snapshot FROM entry_tbl WHERE entry_id = p_entry_id AND student_id IS NULL;
+$$;
+
+-- 4. grants
+GRANT EXECUTE ON FUNCTION get_front_photo(INT), get_unknown_snapshot(BIGINT) TO app_guard;
+GRANT EXECUTE ON FUNCTION get_entry_history(INT, TIMESTAMPTZ, BIGINT) TO app_guard;
+
+-- remove the direct table access I told you to add earlier
+REVOKE ALL ON ALL TABLES    IN SCHEMA public FROM app_admin, app_guard;
+REVOKE ALL ON ALL SEQUENCES IN SCHEMA public FROM app_admin, app_guard;
+
+-- student.php used to read tables directly, so wrap those reads in functions
+CREATE OR REPLACE FUNCTION get_front_photo(p_student_id INT)
+RETURNS VARCHAR LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
+    SELECT photo FROM face_tbl WHERE student_id = p_student_id AND angle = 'front' LIMIT 1;
+$$;
+
+CREATE OR REPLACE FUNCTION get_unknown_snapshot(p_entry_id BIGINT)
+RETURNS VARCHAR LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
+    SELECT snapshot FROM entry_tbl WHERE entry_id = p_entry_id AND student_id IS NULL;
+$$;
+
+GRANT EXECUTE ON FUNCTION get_front_photo(INT), get_unknown_snapshot(BIGINT) TO app_guard;
+GRANT EXECUTE ON FUNCTION get_entry_history(INT, TIMESTAMPTZ, BIGINT) TO app_guard;
+
+--test queries
+
+SELECT proname FROM pg_proc WHERE proname IN ('get_entry_history','get_front_photo','get_unknown_snapshot');
+
+SELECT current_database();
+SELECT datname FROM pg_database WHERE NOT datistemplate;
+
+SELECT n.nspname, p.proname FROM pg_proc p
+JOIN pg_namespace n ON n.oid = p.pronamespace
+WHERE p.proname IN ('get_login', 'get_entry_history');
+
+--triggers
+
+CREATE OR REPLACE FUNCTION trg_prevent_duplicate_face_angle()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+AS $$
+BEGIN
+    -- Lock the student row to avoid concurrent duplicate registrations.
+    PERFORM 1
+    FROM student_tbl
+    WHERE student_id = NEW.student_id
+    FOR UPDATE;
+
+    IF EXISTS (
+        SELECT 1
+        FROM face_tbl
+        WHERE student_id = NEW.student_id
+          AND angle = NEW.angle
+          AND face_id IS DISTINCT FROM NEW.face_id
+    ) THEN
+        RAISE EXCEPTION
+            'Student % already has a face record for angle: %',
+            NEW.student_id, NEW.angle;
+    END IF;
+
+    RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS prevent_duplicate_face_angle ON face_tbl;
+
+CREATE TRIGGER prevent_duplicate_face_angle
+BEFORE INSERT OR UPDATE ON face_tbl
+FOR EACH ROW
+EXECUTE FUNCTION trg_prevent_duplicate_face_angle();
