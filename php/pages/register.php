@@ -1,6 +1,21 @@
 <?php
 require_once __DIR__ . '/../includes/db.php';
 
+// admin only (the page itself, not just the database)
+$role = $_SESSION['role'] ?? '';
+if ($role === '') {
+    header('Location: login.php');
+    exit;
+}
+if ($role !== 'Admin') {
+    http_response_code(403);
+    if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+        header('Content-Type: application/json');
+        exit(json_encode(['ok' => false, 'error' => 'Admins only.']));
+    }
+    exit('Admins only. <a href="dashboard.php">Back to dashboard</a>');
+}
+
 $api = 'http://localhost:5000';      // Python server: camera + face encoding only
 const STORE_PICTURE = true;          // false = keep only the embedding, no photo file
 const PHOTO_DIR = __DIR__ . '/../../storage/face_photos/';   // face_tbl.photo stores just the file name
@@ -46,11 +61,11 @@ function encode_via_python(string $api, string $path): array
 function handle_register(string $api): void
 {
     // ---------- student fields ----------
-    $no    = trim($_POST['student_no'] ?? '');
-    $first = trim($_POST['firstname'] ?? '');
-    $last  = trim($_POST['lastname'] ?? '');
-    $programId = filter_var($_POST['program_id'] ?? '', FILTER_VALIDATE_INT);
-    $dateStr   = $_POST['enrollment_date'] ?? '';
+    $no          = trim($_POST['student_no'] ?? '');
+    $first       = trim($_POST['firstname'] ?? '');
+    $last        = trim($_POST['lastname'] ?? '');
+    $programCode = trim($_POST['program_code'] ?? '');
+    $dateStr     = $_POST['enrollment_date'] ?? '';
 
     if ($no === '' || mb_strlen($no) > 20) {
         json_out(['ok' => false, 'error' => 'Student number is required (max 20 characters).'], 400);
@@ -58,7 +73,7 @@ function handle_register(string $api): void
     if ($first === '' || $last === '' || mb_strlen($first) > 50 || mb_strlen($last) > 50) {
         json_out(['ok' => false, 'error' => 'First and last name are required (max 50 characters each).'], 400);
     }
-    if ($programId === false) {
+    if ($programCode === '') {
         json_out(['ok' => false, 'error' => 'Choose a program.'], 400);
     }
     $d = DateTime::createFromFormat('!Y-m-d', $dateStr);
@@ -66,14 +81,10 @@ function handle_register(string $api): void
         json_out(['ok' => false, 'error' => 'The enrollment date is not valid.'], 400);
     }
 
-    // school year starts in August (same rule as get_student() in the database)
-    $startYear  = (int) $d->format('n') >= 8 ? (int) $d->format('Y') : (int) $d->format('Y') - 1;
-    $schoolYear = $startYear . '-' . ($startYear + 1);
-
     $pdo = db();
 
     // cheap check first, so nobody waits for face encoding just to hit a duplicate
-    $st = $pdo->prepare('SELECT 1 FROM student_tbl WHERE student_no = ?');
+    $st = $pdo->prepare('SELECT 1 FROM get_student_by_no(?)');
     $st->execute([$no]);
     if ($st->fetchColumn()) {
         json_out(['ok' => false, 'error' => "Student number $no is already registered."], 409);
@@ -101,27 +112,26 @@ function handle_register(string $api): void
         $faces[$angle] = [$emb, file_get_contents($f['tmp_name'])];
     }
 
-    // ---------- save everything in ONE transaction ----------
+    // ---------- save everything in ONE transaction, through stored procedures ----------
     if (STORE_PICTURE && !is_dir(PHOTO_DIR)) {
         mkdir(PHOTO_DIR, 0777, true);
     }
     $written = [];                                // photo files, deleted again if the save fails
     $pdo->beginTransaction();
     try {
+        // creates the student AND the 'Enrolled' enrollment (school year is worked out in the database)
         $st = $pdo->prepare(
-            'INSERT INTO student_tbl (student_no, student_firstname, student_lastname, program_id)
-             VALUES (?, ?, ?, ?) RETURNING student_id'
+            'CALL sp_register_student(
+                CAST(? AS VARCHAR), CAST(? AS VARCHAR), CAST(? AS VARCHAR),
+                CAST(? AS VARCHAR), CAST(? AS DATE), NULL)'
         );
-        $st->execute([$no, $first, $last, $programId]);
-        $studentId = (int) $st->fetchColumn();
-
-        $pdo->prepare(
-            "INSERT INTO enrollment_tbl (student_id, enrollment_date, school_year, academic_status_id)
-             VALUES (?, ?, ?, (SELECT academic_status_id FROM academicstatus_tbl WHERE status_name = 'Enrolled'))"
-        )->execute([$studentId, $dateStr, $schoolYear]);
+        $st->execute([$no, $first, $last, $programCode, $dateStr]);
+        $studentId = (int) $st->fetchColumn();    // the INOUT p_student_id
 
         $fs = $pdo->prepare(
-            'INSERT INTO face_tbl (student_id, embedding, angle, photo) VALUES (?, ?, ?, ?)'
+            'CALL sp_add_face(
+                CAST(? AS INT), CAST(? AS DOUBLE PRECISION[]),
+                CAST(? AS VARCHAR), CAST(? AS VARCHAR), NULL)'
         );
         foreach ($faces as $angle => [$emb, $jpeg]) {
             $fileName = null;
@@ -138,7 +148,7 @@ function handle_register(string $api): void
 
         $st = $pdo->prepare(
             'SELECT student_no, student_firstname, student_lastname, program_code, year_level, academic_status
-             FROM get_student(?)'
+             FROM get_student(CAST(? AS INT))'
         );
         $st->execute([$studentId]);
         $r = $st->fetch();
@@ -151,11 +161,15 @@ function handle_register(string $api): void
         foreach ($written as $path) {
             @unlink($path);
         }
-        if ($e instanceof PDOException && $e->getCode() === '23505') {   // duplicate student number
-            json_out(['ok' => false, 'error' => "Student number $no is already registered."], 409);
-        }
-        if ($e instanceof PDOException && $e->getCode() === '23503') {   // program does not exist
-            json_out(['ok' => false, 'error' => 'That program does not exist.'], 400);
+        // the procedures raise readable messages, match on those
+        if ($e instanceof PDOException) {
+            $msg = $e->getMessage();
+            if (str_contains($msg, 'already exists')) {
+                json_out(['ok' => false, 'error' => "Student number $no is already registered."], 409);
+            }
+            if (str_contains($msg, 'Unknown program')) {
+                json_out(['ok' => false, 'error' => 'That program does not exist.'], 400);
+            }
         }
         throw $e;
     }
@@ -197,12 +211,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 $programs = [];
 $dbError  = null;
 try {
-    $programs = db()->query(
-        'SELECT program_id, program_code, program_name FROM program_tbl ORDER BY program_code'
-    )->fetchAll();
+    $programs = db()->query('SELECT program_code, program_name FROM get_programs()')->fetchAll();
 } catch (Throwable $e) {
     error_log('register_student: ' . $e);
-    $dbError = 'Could not connect to the database. Check your .env settings and that PostgreSQL is running.';
+    $dbError = 'Could not load the program list. Check that PostgreSQL is running and the connection settings in db.php.';
 }
 ?>
 
@@ -331,12 +343,12 @@ try {
                             </div>
 
                             <div class="mb-3">
-                                <label for="program_id" class="form-label fw-semibold">Program</label>
-                                <select class="form-select" id="program_id" name="program_id" required
+                                <label for="program_code" class="form-label fw-semibold">Program</label>
+                                <select class="form-select" id="program_code" name="program_code" required
                                     style="border-radius: 0.65rem;">
                                     <option value="">Choose a program</option>
                                     <?php foreach ($programs as $p): ?>
-                                        <option value="<?= (int) $p['program_id'] ?>">
+                                        <option value="<?= htmlspecialchars($p['program_code']) ?>">
                                             <?= htmlspecialchars($p['program_code'] . ' - ' . $p['program_name']) ?>
                                         </option>
                                     <?php endforeach; ?>
@@ -512,7 +524,7 @@ try {
             return new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
         }
 
-        // display only: the server works out the real school year from the date
+        // display only: the database works out the real school year from the date
         function updateSchoolYear() {
             const d = new Date(dateInput.value + 'T00:00:00');
             if (isNaN(d)) {

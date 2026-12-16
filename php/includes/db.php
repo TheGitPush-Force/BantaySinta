@@ -1,16 +1,61 @@
 <?php
 
-function db()
-{
-    // change these to match your local PostgreSQL settings
-    $host = 'localhost';
-    $port = '5432';
-    $name = 'BantaySintaDB';
-    $user = 'postgres';
-    $pass = 'sam';
+// match your local PostgreSQL settings
+const DB_HOST = 'localhost';
+const DB_PORT = '5432';
+const DB_NAME = 'test';
+const DB_USER = 'app_login';   // NOT postgres
+const DB_PASS = 'App_New';     // must match the app_login password in the DB
 
-    return new PDO("pgsql:host=$host;port=$port;dbname=$name", $user, $pass, [
-        PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
-        PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
-    ]);
+// session role_name => postgres role
+const ROLE_MAP = [
+    'Admin' => 'app_admin',
+    'Guard' => 'app_guard',
+];
+
+function connect(): PDO
+{
+    return new PDO(
+        'pgsql:host=' . DB_HOST . ';port=' . DB_PORT . ';dbname=' . DB_NAME,
+        DB_USER,
+        DB_PASS,
+        [
+            PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
+            PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+        ]
+    );
+}
+
+/**
+ * db(true) -> app_login only (login page, for get_login)
+ * db()     -> needs a logged-in session (auth.php loads it), then SET ROLE
+ */
+function db(bool $anonymous = false): PDO
+{
+    static $pdo = null;
+    static $pdoAnon = null;
+
+    if ($anonymous) {
+        return $pdoAnon ??= connect();
+    }
+
+    // $_SESSION is still readable after session_write_close()
+    $dbRole = ROLE_MAP[$_SESSION['role'] ?? ''] ?? null;
+    if ($dbRole === null) {
+        // fetch() calls get a 401 instead of a redirect to an HTML page
+        if (($_SERVER['HTTP_SEC_FETCH_MODE'] ?? 'navigate') !== 'navigate') {
+            http_response_code(401);
+            header('Content-Type: application/json');
+            echo json_encode(['error' => 'Not logged in']);
+            exit;
+        }
+        header('Location: login.php');
+        exit;
+    }
+
+    if ($pdo === null) {
+        $pdo = connect();
+        $pdo->exec('SET ROLE ' . $dbRole);   // value comes from ROLE_MAP, never from user input
+    }
+    return $pdo;
 }

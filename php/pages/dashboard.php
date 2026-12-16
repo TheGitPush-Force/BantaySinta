@@ -12,6 +12,100 @@ $isValidDate = static function ($value): bool {
     return $date !== false && $date->format('Y-m-d') === $value;
 };
 
+// ---------- user management (admin only, stored procedures) ----------
+$isAdmin = ($_SESSION['role'] ?? '') === 'Admin';
+$myUserId = (int) ($_SESSION['user_id'] ?? 0);
+$csrf = $_SESSION['csrf'] ??= bin2hex(random_bytes(16));
+$userRows = [];
+$userMsg = null;
+$userErr = null;
+
+$flash = ['updated' => 'User updated.', 'deleted' => 'User deleted.'];
+if (is_string($_GET['um'] ?? null)) {
+    $userMsg = $flash[$_GET['um']] ?? null;
+}
+
+if ($isAdmin && $_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['user_action'])) {
+    try {
+        if (!hash_equals($csrf, (string) ($_POST['csrf'] ?? ''))) {
+            throw new InvalidArgumentException('Session expired. Reload the page and try again.');
+        }
+
+        $pdo = db();
+        $uid = filter_var($_POST['user_id'] ?? '', FILTER_VALIDATE_INT);
+        $target = null;
+        foreach ($pdo->query('SELECT * FROM get_users()')->fetchAll() as $u) {
+            if ((int) $u['user_id'] === $uid) {
+                $target = $u;
+                break;
+            }
+        }
+        if ($target === null) {
+            throw new InvalidArgumentException('User not found.');
+        }
+        $isSelf = (int) $target['user_id'] === $myUserId;
+
+        if ($_POST['user_action'] === 'update') {
+            $first = trim($_POST['first_name'] ?? '');
+            $last  = trim($_POST['last_name'] ?? '');
+            $role  = $isSelf ? $target['role_name'] : ($_POST['role'] ?? '');   // you can't change your own role
+
+            if ($first === '' || $last === '' || mb_strlen($first) > 50 || mb_strlen($last) > 50) {
+                throw new InvalidArgumentException('First and last name are required (max 50 characters each).');
+            }
+            if (!in_array($role, ['Admin', 'Guard'], true)) {
+                throw new InvalidArgumentException('Choose a role.');
+            }
+
+            $st = $pdo->prepare(
+                'CALL sp_update_user(CAST(? AS INT), CAST(? AS VARCHAR), CAST(? AS VARCHAR), CAST(? AS VARCHAR))' //STORED PROCEDURE OF ROLE AND NAME UPDATE
+            );
+            $st->execute([$uid, $first, $last, $role]);
+            header('Location: dashboard.php?um=updated#users');
+            exit;
+        }
+
+        if ($_POST['user_action'] === 'delete') {
+            if ($target['role_name'] === 'Admin') {
+                throw new InvalidArgumentException('Admin accounts cannot be deleted.');
+            }
+            if ($isSelf) {
+                throw new InvalidArgumentException('You cannot delete your own account.');
+            }
+
+            $st = $pdo->prepare('CALL sp_delete_user(CAST(? AS INT))'); //STORED PROCEDURE OF DELETE USER
+            $st->execute([$uid]);
+            header('Location: dashboard.php?um=deleted#users');
+            exit;
+        }
+
+        throw new InvalidArgumentException('Unknown action.');
+    } catch (InvalidArgumentException $e) {
+        $userErr = $e->getMessage();
+    } catch (PDOException $e) {
+        error_log('dashboard_users: ' . $e);
+        $msg = $e->getMessage();
+        if (str_contains($msg, 'has entry records')) {
+            $userErr = 'This user has logged entries, so the account cannot be deleted.';
+        } elseif (str_contains($msg, 'active Admin')) {
+            $userErr = 'At least one active Admin account is required.';
+        } elseif (str_contains($msg, 'not found')) {
+            $userErr = 'User not found.';
+        } else {
+            $userErr = 'Could not save the change. Check the database connection.';
+        }
+    }
+}
+
+if ($isAdmin) {
+    try {
+        $userRows = db()->query('SELECT * FROM get_users()')->fetchAll();
+    } catch (Throwable $e) {
+        error_log('dashboard_users: ' . $e);
+        $userErr = $userErr ?? 'Could not load the user list.';
+    }
+}
+
 $reportError = null;
 $from = $isValidDate($fromInput) ? $fromInput : $today;
 $to = $isValidDate($toInput) ? $toInput : $today;
@@ -151,7 +245,7 @@ try {
                     <h3><strong>Summary Report</strong></h3>
                 </div>
 
-                
+
 
                 <?php if ($reportError !== null): ?>
                     <div class="alert alert-danger py-2" role="alert">
@@ -326,6 +420,95 @@ try {
                     </div>
                 </section>
 
+                <?php if ($isAdmin): ?>
+                    <!-- User management (admin only) -->
+                    <div id="users" class="border-bottom border-secondary border-1 mb-3">
+                        <h3><strong>Users</strong></h3>
+                    </div>
+
+                    <?php if ($userMsg !== null): ?>
+                        <div class="alert alert-success py-2" role="alert">
+                            <?= htmlspecialchars($userMsg, ENT_QUOTES, 'UTF-8') ?></div>
+                    <?php endif; ?>
+                    <?php if ($userErr !== null): ?>
+                        <div class="alert alert-danger py-2" role="alert">
+                            <?= htmlspecialchars($userErr, ENT_QUOTES, 'UTF-8') ?></div>
+                    <?php endif; ?>
+
+                    <section class="bg-white rounded shadow-sm p-3 mb-5">
+                        <div class="table-responsive">
+                            <table class="table table-sm align-middle mb-0">
+                                <thead>
+                                    <tr>
+                                        <th>Username</th>
+                                        <th>First name</th>
+                                        <th>Last name</th>
+                                        <th>Role</th>
+                                        <th>Status</th>
+                                        <th></th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <?php foreach ($userRows as $u): ?>
+                                        <?php
+                                        $uid = (int) $u['user_id'];
+                                        $isSelfRow = $uid === $myUserId;
+                                        $isAdminRow = $u['role_name'] === 'Admin';
+                                        $formId = 'uf' . $uid;
+                                        ?>
+                                        <tr>
+                                            <td class="text-nowrap">
+                                                <?= htmlspecialchars($u['username'], ENT_QUOTES, 'UTF-8') ?>
+                                                <?php if ($isSelfRow): ?><span class="badge text-bg-secondary">you</span><?php endif; ?>
+                                            </td>
+                                            <td><input type="text" name="first_name" form="<?= $formId ?>"
+                                                    class="form-control form-control-sm" maxlength="50" required
+                                                    value="<?= htmlspecialchars($u['first_name'], ENT_QUOTES, 'UTF-8') ?>"></td>
+                                            <td><input type="text" name="last_name" form="<?= $formId ?>"
+                                                    class="form-control form-control-sm" maxlength="50" required
+                                                    value="<?= htmlspecialchars($u['last_name'], ENT_QUOTES, 'UTF-8') ?>"></td>
+                                            <td>
+                                                <select name="role" form="<?= $formId ?>" class="form-select form-select-sm"
+                                                    <?= $isSelfRow ? 'disabled title="You cannot change your own role"' : '' ?>>
+                                                    <?php foreach (['Guard', 'Admin'] as $r): ?>
+                                                        <option value="<?= $r ?>" <?= $u['role_name'] === $r ? 'selected' : '' ?>><?= $r ?></option>
+                                                    <?php endforeach; ?>
+                                                </select>
+                                            </td>
+                                            <td>
+                                                <?php if ($u['is_active']): ?>
+                                                    <span class="badge text-bg-success">Active</span>
+                                                <?php else: ?>
+                                                    <span class="badge text-bg-secondary">Inactive</span>
+                                                <?php endif; ?>
+                                            </td>
+                                            <td class="text-nowrap">
+                                                <form id="<?= $formId ?>" method="post" action="dashboard.php#users" class="d-flex gap-1">
+                                                    <input type="hidden" name="csrf" value="<?= htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8') ?>">
+                                                    <input type="hidden" name="user_id" value="<?= $uid ?>">
+                                                    <button type="submit" name="user_action" value="update"
+                                                        class="btn btn-sm btn-warning">Save</button>
+                                                    <?php if (!$isAdminRow): ?>
+                                                        <button type="submit" name="user_action" value="delete"
+                                                            class="btn btn-sm btn-outline-danger"
+                                                            formnovalidate
+                                                            onclick="return confirm('Delete user <?= htmlspecialchars($u['username'], ENT_QUOTES, 'UTF-8') ?>? This cannot be undone.');">Delete</button>
+                                                    <?php endif; ?>
+                                                </form>
+                                            </td>
+                                        </tr>
+                                    <?php endforeach; ?>
+                                    <?php if (!$userRows): ?>
+                                        <tr>
+                                            <td colspan="6" class="text-secondary">No users found.</td>
+                                        </tr>
+                                    <?php endif; ?>
+                                </tbody>
+                            </table>
+                        </div>
+                    </section>
+                <?php endif; ?>
+
             </div>
 
             <div class="col-lg-4 col-md-6 col-12">
@@ -344,14 +527,6 @@ try {
                     </footer>
                 </section>
             </div>
-            <!-- <div class="col-lg-4 col-md-6 col-12 bg-grey">
-                <h3 class="text-black p-2 mt-3 ms-2"><strong>History</strong></h3>
-                <div class="col-12 bg-grey p-4 ps-4 rounded rounded-3" style="height: 85vh; overflow-y: auto;">
-                    <div id="history"></div>
-
-                </div>
-
-            </div> -->
         </div>
 
 

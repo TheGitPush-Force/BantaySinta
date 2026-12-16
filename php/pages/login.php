@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/../includes/auth.php';   // starts the session (login.php skips the checks)
 require_once __DIR__ . '/../includes/db.php';
 
 $error = null;
@@ -9,7 +10,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $password = $_POST['password'] ?? '';
 
     try {
-        $st = db()->prepare('SELECT * FROM get_login(?)');
+        $st = db(true)->prepare('SELECT * FROM get_login(?)');
         $st->execute([$username]);
         $user = $st->fetch();
 
