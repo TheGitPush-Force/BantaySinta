@@ -1129,38 +1129,13 @@ SELECT n.nspname, p.proname FROM pg_proc p
 JOIN pg_namespace n ON n.oid = p.pronamespace
 WHERE p.proname IN ('get_login', 'get_entry_history');
 
---triggers
+-- check the old BantaySint
 
-CREATE OR REPLACE FUNCTION trg_prevent_duplicate_face_angle()
-RETURNS TRIGGER
-LANGUAGE plpgsql
-AS $$
-BEGIN
-    -- Lock the student row to avoid concurrent duplicate registrations.
-    PERFORM 1
-    FROM student_tbl
-    WHERE student_id = NEW.student_id
-    FOR UPDATE;
+CREATE ROLE app_login LOGIN NOINHERIT PASSWORD 'App_New';
 
-    IF EXISTS (
-        SELECT 1
-        FROM face_tbl
-        WHERE student_id = NEW.student_id
-          AND angle = NEW.angle
-          AND face_id IS DISTINCT FROM NEW.face_id
-    ) THEN
-        RAISE EXCEPTION
-            'Student % already has a face record for angle: %',
-            NEW.student_id, NEW.angle;
-    END IF;
 
-    RETURN NEW;
-END;
-$$;
-
-DROP TRIGGER IF EXISTS prevent_duplicate_face_angle ON face_tbl;
-
-CREATE TRIGGER prevent_duplicate_face_angle
-BEFORE INSERT OR UPDATE ON face_tbl
-FOR EACH ROW
-EXECUTE FUNCTION trg_prevent_duplicate_face_angle();
+-- upon running must see three roles and only app_login have true in rolcanlogin
+SELECT r.rolname, r.rolcanlogin,
+       pg_has_role('app_login', r.oid, 'MEMBER') AS app_login_is_member
+FROM pg_roles r
+WHERE r.rolname IN ('app_login', 'app_admin', 'app_guard');
